@@ -10,7 +10,6 @@ import (
 
 const maxCloudCommandBodyBytes int64 = 64 << 10
 
-
 func (a *cloudController) cloudWorkspaceCommand(w http.ResponseWriter, r *http.Request) {
 	session, ok := cloudSessionFromContext(r.Context())
 	if !ok {
@@ -76,8 +75,12 @@ func capabilityForCommandType(commandType string) models.Capability {
 	}
 }
 
-func cloudHostedExecutionRoute(method, path string) bool {
+func cloudHostedExecutionRoute(profile models.CloudProfile, method, path string) bool {
 	if method == http.MethodGet || method == http.MethodHead || method == http.MethodOptions {
+		return false
+	}
+	// A headless server runs the harness itself, in the hosted workspaces it cloned.
+	if profile == models.CloudProfileHeadless && strings.HasPrefix(path, "/api/harness/") {
 		return false
 	}
 	if strings.HasSuffix(path, "/commands") || strings.Contains(path, "/auth/") || strings.Contains(path, "/agents/") || strings.HasSuffix(path, "/workspaces/from-agent") {

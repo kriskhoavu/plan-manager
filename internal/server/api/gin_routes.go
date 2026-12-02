@@ -2,6 +2,7 @@ package api
 
 import (
 	"net/http"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 
@@ -63,6 +64,10 @@ func policyForRoute(route routeSpec) (routePolicy, bool) {
 	case "harness":
 		if isMutatingMethod(route.method) {
 			policy.capability = models.CapabilityHarness
+		}
+		// The review session is a person's terminal in the run's worktree.
+		if strings.HasSuffix(route.path, "/review-session") {
+			policy.capability = models.CapabilityTerminal
 		}
 	case "git":
 		policy.capability = models.CapabilityGit

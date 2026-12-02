@@ -165,6 +165,7 @@ type harnessWiring struct {
 
 func newHarnessService(w harnessWiring) *harness.Service {
 	harnessConfig := harness.ResolveConfig(os.Getenv, w.paths.Dir, w.runtime.Mode == models.RuntimeModeLocal)
+	harnessConfig.Headless = w.runtime.Profile == models.CloudProfileHeadless
 	var harnessNotifier ports.Notifier
 	if harnessConfig.WebhookURL != "" {
 		harnessNotifier = harnesswebhook.New(harnessConfig.WebhookURL, harnessConfig.WebhookSecret)

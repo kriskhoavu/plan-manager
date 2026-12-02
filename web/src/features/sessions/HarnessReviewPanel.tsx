@@ -10,6 +10,7 @@ import { SessionBrowserTerminal } from './SessionBrowserTerminal';
 import { SessionChangesPanel } from './SessionChangesPanel';
 import type { ChangesSource } from './SessionChangesPanel';
 import { formatSessionDate, isSessionLive } from './sessionDisplay';
+import { useCapability } from '../../app/runtimeCapabilities';
 
 export const reviewIntent = 'harness_review';
 
@@ -50,7 +51,8 @@ export function HarnessReviewPanel({ detail, task, changes, decide }: {
 	const decided = approvals.filter((approval) => approval.state !== 'requested').at(-1);
 	const session = sessions[0];
 	const live = session ? isSessionLive(session) : false;
-	const canOpen = Boolean(waiting) && !live && !starting;
+	const terminalAllowed = useCapability('terminal');
+	const canOpen = terminalAllowed && Boolean(waiting) && !live && !starting;
 
 	const open = async () => {
 		setStarting(true);
@@ -104,7 +106,9 @@ export function HarnessReviewPanel({ detail, task, changes, decide }: {
 					<p className="session-harness-review-note">{live ? `Running in the run's worktree on ${run.branch} since ${formatSessionDate(session.startedAt)}.` : `The session ended ${formatSessionDate(session.endedAt ?? session.lastKnownAt)}. What it changed stays in the worktree.`}</p>
 					{live && <SessionBrowserTerminal record={session} visible onReload={() => load()} />}
 				</div>
-				: <p className="session-harness-review-note">No session yet. Try it in a session opens one in the run&apos;s worktree, on {run.branch}, with a brief about the change.</p>)}
+				: <p className="session-harness-review-note">{terminalAllowed
+					? <>No session yet. Try it in a session opens one in the run&apos;s worktree, on {run.branch}, with a brief about the change.</>
+					: <>Sessions are off on this server. To edit by hand, check out {run.branch} on your own machine.</>}</p>)}
 			{tab === 'changes' && <SessionChangesPanel source={changes} />}
 		</>}
 	</div>;

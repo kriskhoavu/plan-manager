@@ -20,7 +20,7 @@ H1 headless profile ──▶ H2 hosted workspaces ──▶ H3 harness in Cloud
 |-------|-------------------------|----------|---------|-------------------------------------|
 | H1    | Headless profile        | Backend  | Done    | `make verify`                       |
 | H2    | Hosted workspaces       | Backend  | Done    | `make verify`, `make test-postgres` |
-| H3    | Harness in Cloud        | Full     | Planned | `make verify`, `make test-postgres` |
+| H3    | Harness in Cloud        | Full     | Done    | `make verify`, `make test-postgres` |
 | H4    | Engine credentials      | Backend  | Planned | `make verify`                       |
 | H5    | Bot creates tasks       | Backend  | Planned | `make verify`                       |
 | H6    | Stack, wiki and docs    | Docs     | Planned | `make verify`, a headless stack run |
@@ -67,14 +67,14 @@ H1 headless profile ──▶ H2 hosted workspaces ──▶ H3 harness in Cloud
 
 ### Deliverables
 
-- [ ] `Service.mutable` allows changes in Cloud mode when the profile is `headless`. Every other Cloud profile keeps
+- [x] `Service.mutable` allows changes in Cloud mode when the profile is `headless`. Every other Cloud profile keeps
       `ErrUnavailable`.
-- [ ] `cloudHostedExecutionRoute` stops refusing `/harness/` for a `hosted` workspace under `headless`.
-- [ ] Before a run cuts its worktree, it fetches the workspace's default branch.
-- [ ] `harnessActor` uses the Cloud session's user. Decisions record channel `dashboard` and that actor.
-- [ ] `POST /api/harness/runs/{id}/review-session` needs `terminal`, so it gives 403 under `headless`. The run page
+- [x] `cloudHostedExecutionRoute` stops refusing `/harness/` for a `hosted` workspace under `headless`.
+- [x] Before a run cuts its worktree, it fetches the workspace's default branch.
+- [x] `harnessActor` uses the Cloud session's user. Decisions record channel `dashboard` and that actor.
+- [x] `POST /api/harness/runs/{id}/review-session` needs `terminal`, so it gives 403 under `headless`. The run page
       hides **Open session** when the capability is off and keeps Hand off, Back to Build and Back to Plan.
-- [ ] Tests: create, start, approve and hand off a task under `headless` against a fake engine and a local bare remote;
+- [x] Tests: create, start, approve and hand off a task under `headless` against a fake engine and a local bare remote;
       the review-session refusal; the default Cloud profile still refuses harness changes.
 
 ## Phase H4 — Engine credentials

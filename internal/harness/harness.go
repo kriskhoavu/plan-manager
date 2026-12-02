@@ -29,7 +29,9 @@ const (
 
 // Secrets live in Config and the process only, never in the database.
 type Config struct {
-	LocalMode     bool
+	LocalMode bool
+	// Headless is a Cloud server in the headless profile. It runs the harness as a service identity.
+	Headless      bool
 	BotToken      string
 	WebhookURL    string
 	WebhookSecret string
@@ -150,11 +152,14 @@ func (s *Service) mutable() error {
 	if !s.Supported() {
 		return domain.ErrUnsupported
 	}
-	if !s.config.LocalMode {
+	if !s.runsHere() {
 		return domain.ErrUnavailable
 	}
 	return nil
 }
+
+// The harness runs coding CLIs on this machine: in Local mode, or on a headless Cloud server.
+func (s *Service) runsHere() bool { return s.config.LocalMode || s.config.Headless }
 
 func (s *Service) emit(ctx context.Context, event domain.Event) domain.Event {
 	if event.At.IsZero() {

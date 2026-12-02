@@ -67,7 +67,9 @@ func (s *Service) Status(ctx context.Context) (Status, error) {
 	status := Status{Mode: "local", Engines: []EngineStatus{}, Roles: []RoleHealth{}, Sources: []SourceHealth{}}
 	if !s.config.LocalMode {
 		status.Mode = "cloud"
-		status.Hint = CloudHint
+		if !s.config.Headless {
+			status.Hint = CloudHint
+		}
 	}
 	if !s.Supported() {
 		status.Hint = StorageHint

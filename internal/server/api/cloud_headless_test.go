@@ -2,12 +2,16 @@ package api
 
 import (
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"strings"
 	"testing"
 
 	"kode-stream/internal/common/models"
+	"kode-stream/internal/harness"
+	"kode-stream/internal/storage"
 	"kode-stream/internal/system"
 )
 
@@ -116,4 +120,40 @@ func TestHeadlessStateReportsProfileAndCapabilities(t *testing.T) {
 	if payload.Profile != models.CloudProfileHeadless || !payload.Capabilities[models.CapabilityHarness] || payload.Capabilities[models.CapabilityTerminal] || payload.Capabilities[models.CapabilityWrite] {
 		t.Fatalf("payload = %#v", payload)
 	}
+}
+
+func TestHeadlessServerTakesHarnessChangesButNoReviewSession(t *testing.T) {
+	repository, closeStore, err := storage.OpenSQLiteHarness(filepath.Join(t.TempDir(), "harness.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = closeStore() })
+	service := harness.New(harness.Dependencies{Repository: repository, Workspaces: harnessTestWorkspaces{"ws": {ID: "ws"}}, Config: harness.Config{Headless: true}})
+	headless := New(Dependencies{Harness: service, RuntimeConfig: testHeadlessRuntimeConfig()}).Routes()
+
+	created := httptest.NewRecorder()
+	headless.ServeHTTP(created, cloudRequestWithBody(http.MethodPost, "/api/harness/tasks", models.CloudRoleEditor, `{"workspaceId":"ws","key":"PM-9","startNow":false}`))
+	if created.Code != http.StatusCreated {
+		t.Fatalf("headless create = %d body = %s", created.Code, created.Body.String())
+	}
+	session := httptest.NewRecorder()
+	headless.ServeHTTP(session, cloudRequestWithBody(http.MethodPost, "/api/harness/runs/run-1/review-session", models.CloudRoleAdmin, `{"provider":"claude","columns":80,"rows":24}`))
+	if session.Code != http.StatusForbidden {
+		t.Fatalf("headless review session = %d body = %s", session.Code, session.Body.String())
+	}
+
+	cloud := New(Dependencies{Harness: service, RuntimeConfig: testCloudRuntimeConfig()}).Routes()
+	refused := httptest.NewRecorder()
+	cloud.ServeHTTP(refused, cloudRequestWithBody(http.MethodPost, "/api/harness/tasks", models.CloudRoleEditor, `{"workspaceId":"ws","key":"PM-10"}`))
+	if refused.Code != http.StatusServiceUnavailable {
+		t.Fatalf("default Cloud create = %d body = %s", refused.Code, refused.Body.String())
+	}
+}
+
+func cloudRequestWithBody(method, path string, role models.CloudRole, body string) *http.Request {
+	request := cloudRequest(method, path, role)
+	request.Body = io.NopCloser(strings.NewReader(body))
+	request.ContentLength = int64(len(body))
+	request.Header.Set("Content-Type", "application/json")
+	return request
 }
