@@ -68,7 +68,13 @@ func (r *SQLHarnessRepository) CostSummary(ctx context.Context, query domain.Cos
 		return domain.CostSummary{}, domain.Invalid("groupBy must be day, run, role or model")
 	}
 	summary := domain.CostSummary{GroupBy: query.GroupBy, From: query.From, To: query.To, Rows: []domain.CostRow{}}
-	rows, err := r.query(ctx, `SELECT `+key+` AS group_key, COALESCE(SUM(cost_usd), 0), COALESCE(SUM(turns), 0), COUNT(*) FROM harness_agent_runs WHERE COALESCE(finished_at, queued_at) >= ? AND COALESCE(finished_at, queued_at) < ? GROUP BY `+key+` ORDER BY group_key ASC`, harnessTime(query.From), harnessTime(query.To))
+	where := `COALESCE(finished_at, queued_at) >= ? AND COALESCE(finished_at, queued_at) < ?`
+	args := []any{harnessTime(query.From), harnessTime(query.To)}
+	if query.Basis != "" {
+		where += ` AND cost_basis = ?`
+		args = append(args, string(query.Basis))
+	}
+	rows, err := r.query(ctx, `SELECT `+key+` AS group_key, COALESCE(SUM(cost_usd), 0), COALESCE(SUM(turns), 0), COUNT(*) FROM harness_agent_runs WHERE `+where+` GROUP BY `+key+` ORDER BY group_key ASC`, args...)
 	if err != nil {
 		return summary, err
 	}

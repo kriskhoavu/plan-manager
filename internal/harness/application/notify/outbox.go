@@ -20,6 +20,7 @@ var Notifiable = map[domain.EventKind]bool{
 	domain.EventStageFinished:     true,
 	domain.EventRunBlocked:        true,
 	domain.EventRunFinished:       true,
+	domain.EventEngineUnavailable: true,
 }
 
 func Backoff(attempts int) time.Duration {

@@ -13,6 +13,11 @@ type EngineStatus struct {
 	Version     string   `json:"version,omitempty"`
 	Path        string   `json:"path,omitempty"`
 	Unsupported []string `json:"unsupported"`
+	// Credentials names the credentials found for the engine, never their values.
+	Credentials []string         `json:"credentials,omitempty"`
+	CostBasis   domain.CostBasis `json:"costBasis,omitempty"`
+	// Problem says why a headless server starts no agent run on the engine.
+	Problem string `json:"problem,omitempty"`
 }
 
 type RoleHealth struct {
@@ -55,6 +60,7 @@ type Status struct {
 	Workspaces   []WorkspaceHealth `json:"workspaces,omitempty"`
 	Counts       StatusCounts      `json:"counts"`
 	CostTodayUSD float64           `json:"costTodayUsd"`
+	Budget       *BudgetStatus     `json:"budget,omitempty"`
 	LastEventSeq int64             `json:"lastEventSeq"`
 	Hint         string            `json:"hint,omitempty"`
 }
@@ -103,7 +109,7 @@ func (s *Service) Status(ctx context.Context) (Status, error) {
 		status.Roles = append(status.Roles, s.decorateRole(health))
 	}
 	status.Sources = s.sourceHealth()
-	status.Engines = s.engineStatus(ctx)
+	status.Engines = s.engineReadiness(s.engineStatus(ctx), usedEngines(settings))
 	waiting, err := s.repository.ListApprovals(ctx, domain.ApprovalFilter{States: []domain.ApprovalState{domain.ApprovalRequested}, Limit: 1000})
 	if err != nil {
 		return status, err
@@ -140,6 +146,9 @@ func (s *Service) Status(ctx context.Context) (Status, error) {
 		return status, err
 	}
 	status.CostTodayUSD = cost.TotalUSD
+	if status.Budget, err = s.budget(ctx); err != nil {
+		return status, err
+	}
 	status.LastEventSeq, err = s.repository.LastEventSeq(ctx)
 	if !settings.Enabled && status.Hint == "" {
 		status.Hint = "The harness is off. Turn it on in Harness settings."
@@ -200,4 +209,17 @@ func (s *Service) engineStatus(ctx context.Context) []EngineStatus {
 	s.detectedAt = s.now()
 	s.mu.Unlock()
 	return out
+}
+
+// engineReadiness adds what a headless server checks to each engine a workspace uses.
+func (s *Service) engineReadiness(engines []EngineStatus, used map[string]bool) []EngineStatus {
+	for i := range engines {
+		id := engines[i].ID
+		engines[i].Credentials = s.credentialsFound(id)
+		engines[i].CostBasis = s.costBasis(id)
+		if used[id] {
+			engines[i].Problem = s.engineProblem(id)
+		}
+	}
+	return engines
 }

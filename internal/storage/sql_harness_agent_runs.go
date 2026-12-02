@@ -16,8 +16,8 @@ func (r *SQLHarnessRepository) InsertAgentRun(ctx context.Context, agentRun doma
 	if err != nil {
 		return err
 	}
-	_, err = r.exec(ctx, `INSERT INTO harness_agent_runs (id, run_id, stage_id, role, engine, model, state, revision, lease_owner, lease_until, cost_usd, turns, queued_at, finished_at, data_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		agentRun.ID, agentRun.RunID, agentRun.StageID, string(agentRun.Role), agentRun.Engine, agentRun.Model, string(agentRun.State), agentRun.Revision, agentRun.LeaseOwner, harnessTimePtr(agentRun.LeaseUntil), agentRun.CostUSD, agentRun.Turns, harnessTime(agentRun.QueuedAt), harnessTimePtr(agentRun.FinishedAt), string(data))
+	_, err = r.exec(ctx, `INSERT INTO harness_agent_runs (id, run_id, stage_id, role, engine, model, state, revision, lease_owner, lease_until, cost_usd, cost_basis, turns, queued_at, finished_at, data_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		agentRun.ID, agentRun.RunID, agentRun.StageID, string(agentRun.Role), agentRun.Engine, agentRun.Model, string(agentRun.State), agentRun.Revision, agentRun.LeaseOwner, harnessTimePtr(agentRun.LeaseUntil), agentRun.CostUSD, string(agentRun.CostBasis), agentRun.Turns, harnessTime(agentRun.QueuedAt), harnessTimePtr(agentRun.FinishedAt), string(data))
 	return err
 }
 
@@ -90,8 +90,8 @@ func (r *SQLHarnessRepository) SaveAgentRun(ctx context.Context, agentRun domain
 	if err != nil {
 		return agentRun, err
 	}
-	err = conditional(r.exec(ctx, `UPDATE harness_agent_runs SET state = ?, revision = ?, model = ?, lease_owner = ?, lease_until = ?, cost_usd = ?, turns = ?, finished_at = ?, data_json = ? WHERE id = ? AND state = ? AND revision = ?`,
-		string(agentRun.State), agentRun.Revision, agentRun.Model, agentRun.LeaseOwner, harnessTimePtr(agentRun.LeaseUntil), agentRun.CostUSD, agentRun.Turns, harnessTimePtr(agentRun.FinishedAt), string(data), agentRun.ID, expect.State, expect.Revision))
+	err = conditional(r.exec(ctx, `UPDATE harness_agent_runs SET state = ?, revision = ?, model = ?, lease_owner = ?, lease_until = ?, cost_usd = ?, cost_basis = ?, turns = ?, finished_at = ?, data_json = ? WHERE id = ? AND state = ? AND revision = ?`,
+		string(agentRun.State), agentRun.Revision, agentRun.Model, agentRun.LeaseOwner, harnessTimePtr(agentRun.LeaseUntil), agentRun.CostUSD, string(agentRun.CostBasis), agentRun.Turns, harnessTimePtr(agentRun.FinishedAt), string(data), agentRun.ID, expect.State, expect.Revision))
 	return agentRun, err
 }
 
@@ -104,7 +104,12 @@ func (r *SQLHarnessRepository) ClaimAgentRun(ctx context.Context, roles []domain
 	err := r.Atomic(ctx, func(repository domain.Repository) error {
 		tx := repository.(*SQLHarnessRepository)
 		args := append(stringArgs(roles), string(domain.AgentQueued))
-		agentRun, err := scanAgentRun(tx.queryRow(ctx, `SELECT `+agentRunColumns+` FROM harness_agent_runs WHERE role IN `+inClause(len(roles))+` AND state = ? ORDER BY queued_at ASC, id ASC LIMIT 1`+tx.lockSuffix(), args...))
+		skip := ""
+		if len(claim.SkipEngines) > 0 {
+			skip = ` AND engine NOT IN ` + inClause(len(claim.SkipEngines))
+			args = append(args, stringArgs(claim.SkipEngines)...)
+		}
+		agentRun, err := scanAgentRun(tx.queryRow(ctx, `SELECT `+agentRunColumns+` FROM harness_agent_runs WHERE role IN `+inClause(len(roles))+` AND state = ?`+skip+` ORDER BY queued_at ASC, id ASC LIMIT 1`+tx.lockSuffix(), args...))
 		if errors.Is(err, domain.ErrNotFound) {
 			return nil
 		}

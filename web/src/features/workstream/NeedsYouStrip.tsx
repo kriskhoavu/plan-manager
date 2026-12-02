@@ -13,15 +13,30 @@ export function NeedsYouStrip({ state, onApprove, onReject, onOpenTask }: {
 	onOpenTask?: (task: HarnessTask) => void;
 }) {
 	const waiting = waitingApprovals(state);
-	if (waiting.length === 0) return null;
+	const notices = serverNotices(state);
+	if (waiting.length === 0 && notices.length === 0) return null;
 	return (
 		<section className="needs-you" aria-labelledby="needs-you-title">
-			<h2 id="needs-you-title" className="needs-you-title"><Hand aria-hidden="true" size={15} /> Needs you <small>· {waiting.length}</small></h2>
+			<h2 id="needs-you-title" className="needs-you-title"><Hand aria-hidden="true" size={15} /> Needs you <small>· {waiting.length + notices.length}</small></h2>
 			<ul className="needs-you-list">
+				{notices.map((notice) => <li key={notice} className="needs-you-row needs-you-notice"><span className="needs-you-text"><span className="needs-you-asks">{notice}</span></span></li>)}
 				{waiting.map((approval) => <NeedsYouRow key={approval.id} approval={approval} task={state.tasks[approval.taskId]} sent={state.decisions[approval.id]} onApprove={onApprove} onReject={onReject} onOpenTask={onOpenTask} />)}
 			</ul>
 		</section>
 	);
+}
+
+const usd = (value: number) => `$${value.toFixed(2)}`;
+
+/** What stops the server from starting agent runs: a spent daily budget or an engine without a usable credential. */
+export function serverNotices(state: HarnessState): string[] {
+	const notices: string[] = [];
+	const budget = state.status?.budget;
+	if (budget?.reached) notices.push(`The daily budget is spent: ${usd(budget.billedTodayUsd)} of ${usd(budget.dailyUsd)} billed today. No agent run starts until tomorrow.`);
+	for (const engine of state.status?.engines ?? []) {
+		if (engine.problem) notices.push(engine.problem);
+	}
+	return notices;
 }
 
 function NeedsYouRow({ approval, task, sent, onApprove, onReject, onOpenTask }: {

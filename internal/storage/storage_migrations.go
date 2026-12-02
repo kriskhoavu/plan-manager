@@ -262,6 +262,10 @@ DELETE FROM scan_warnings WHERE workspace_id NOT IN (SELECT id FROM workspaces);
 		Version: 13,
 		Name:    "harness_review_stage",
 		SQL:     harnessReviewStageSQL,
+	}, {
+		Version: 14,
+		Name:    "harness_cost_basis",
+		SQL:     `ALTER TABLE harness_agent_runs ADD COLUMN cost_basis TEXT NOT NULL DEFAULT '';`,
 	}}
 }
 
@@ -278,7 +282,8 @@ func postgresMigrations() []Migration {
 		{Version: 10, Name: "cloud_workspace_publication_revisions", SQL: `ALTER TABLE cloud_workspaces ADD COLUMN IF NOT EXISTS publication_revision BIGINT NOT NULL DEFAULT 0;`},
 		{Version: 11, Name: "canvas_terminal_dimensions", SQL: `ALTER TABLE canvas_placements ADD COLUMN IF NOT EXISTS width DOUBLE PRECISION; ALTER TABLE canvas_placements ADD COLUMN IF NOT EXISTS height DOUBLE PRECISION;`},
 		{Version: 12, Name: "harness_core", SQL: harnessCoreDDL("BIGSERIAL PRIMARY KEY", "DOUBLE PRECISION", "BIGINT")},
-		{Version: 13, Name: "harness_review_stage", SQL: harnessReviewStageSQL}}
+		{Version: 13, Name: "harness_review_stage", SQL: harnessReviewStageSQL},
+		{Version: 14, Name: "harness_cost_basis", SQL: `ALTER TABLE harness_agent_runs ADD COLUMN IF NOT EXISTS cost_basis TEXT NOT NULL DEFAULT '';`}}
 
 }
 

@@ -14,7 +14,7 @@ func TestAHeadlessServerTakesATaskFromCreateToHandOff(t *testing.T) {
 	ctx := context.Background()
 	fixture := newPipeline(t, happyScript, func(settings *domain.Settings) { settings.RequireReview = true })
 	origin := withOrigin(t, fixture)
-	fixture.service.config = Config{Headless: true}
+	fixture.service.config = Config{Headless: true, Getenv: envOf(map[string]string{"CLAUDE_CODE_OAUTH_TOKEN": "t"})}
 	pulls := &fakePulls{}
 	fixture.service.pulls = []ports.PullRequests{pulls}
 	person := domain.Actor{ActorID: "user-7", DisplayName: "Pat", Email: "pat@example.com"}

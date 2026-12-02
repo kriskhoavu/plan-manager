@@ -221,6 +221,10 @@ func (s *Service) roleCycle(ctx context.Context, pool domain.RoleKey) error {
 		return nil
 	}
 	lease := time.Duration(settings.Intervals.LeaseSeconds) * time.Second
+	if budget, err := s.budget(ctx); err != nil || (budget != nil && budget.Reached) {
+		return err
+	}
+	skip := s.blockedEngines()
 	for {
 		s.mu.Lock()
 		busy := s.busy[pool]
@@ -229,7 +233,7 @@ func (s *Service) roleCycle(ctx context.Context, pool domain.RoleKey) error {
 			return nil
 		}
 		now := s.now()
-		agentRun, found, err := s.repository.ClaimAgentRun(ctx, domain.RolesOf(pool), domain.Claim{Owner: string(pool), LeaseUntil: now.Add(lease), Now: now})
+		agentRun, found, err := s.repository.ClaimAgentRun(ctx, domain.RolesOf(pool), domain.Claim{Owner: string(pool), LeaseUntil: now.Add(lease), Now: now, SkipEngines: skip})
 		if err != nil || !found {
 			return err
 		}

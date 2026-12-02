@@ -35,6 +35,14 @@ const (
 	MaxProgressChars = 200
 )
 
+// CostBasis says whether an agent run's cost is billed to an API account or estimated from a subscription.
+type CostBasis string
+
+const (
+	CostBilled    CostBasis = "billed"
+	CostEstimated CostBasis = "estimated"
+)
+
 type AgentRun struct {
 	ID              string        `json:"id"`
 	RunID           string        `json:"runId"`
@@ -51,6 +59,7 @@ type AgentRun struct {
 	TranscriptRef   string        `json:"transcriptRef,omitempty"`
 	Usage           Usage         `json:"usage"`
 	CostUSD         float64       `json:"costUsd"`
+	CostBasis       CostBasis     `json:"costBasis,omitempty"`
 	Turns           int           `json:"turns"`
 	DurationMs      int64         `json:"durationMs"`
 	ExitCode        *int          `json:"exitCode,omitempty"`

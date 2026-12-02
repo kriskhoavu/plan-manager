@@ -100,7 +100,7 @@ func NewServer(port int) (*Server, error) {
 	knowledgeService := knowledge.NewService(reg, state.Knowledge).ConfigureActions(knowledge.NewDetector(), appgit.NewService(reg, writer, git), auditStore).ConfigureCheckout(git)
 	runtimeService := appruntime.NewService()
 	verificationService := verification.NewService(reg, runtimeService)
-	harnessService := newHarnessService(harnessWiring{
+	harnessService, err := newHarnessService(harnessWiring{
 		paths:    paths,
 		runtime:  runtimeConfig,
 		state:    state,
@@ -109,6 +109,9 @@ func NewServer(port int) (*Server, error) {
 		runtimes: runtimeService,
 		audit:    auditStore,
 	})
+	if err != nil {
+		return nil, err
+	}
 	canvasService := canvas.NewService(state.Canvas, reg, idx, git, aiSessionService, verificationService, runtimeConfig.Mode, canvasDatastore(state.Config), runtimeConfig.Capabilities)
 	apiHandler := api.New(api.Dependencies{
 		WorkspaceRepository: reg,
@@ -163,9 +166,14 @@ type harnessWiring struct {
 	audit    *audit.Recorder
 }
 
-func newHarnessService(w harnessWiring) *harness.Service {
+func newHarnessService(w harnessWiring) (*harness.Service, error) {
 	harnessConfig := harness.ResolveConfig(os.Getenv, w.paths.Dir, w.runtime.Mode == models.RuntimeModeLocal)
 	harnessConfig.Headless = w.runtime.Profile == models.CloudProfileHeadless
+	budget, err := harness.DailyBudget(os.Getenv)
+	if err != nil {
+		return nil, err
+	}
+	harnessConfig.DailyBudgetUSD = budget
 	var harnessNotifier ports.Notifier
 	if harnessConfig.WebhookURL != "" {
 		harnessNotifier = harnesswebhook.New(harnessConfig.WebhookURL, harnessConfig.WebhookSecret)
@@ -189,7 +197,7 @@ func newHarnessService(w harnessWiring) *harness.Service {
 			return w.runtimes.VerifyCommand(config, appruntime.VerifyProfileSmoke)
 		},
 		Config: harnessConfig,
-	})
+	}), nil
 }
 
 // A headless server clones the workspaces its file declares. One that fails is reported unready, and the rest start.

@@ -51,6 +51,8 @@ type CostQuery struct {
 	GroupBy CostGroup
 	From    time.Time
 	To      time.Time
+	// Basis, when set, sums only the agent runs of that cost basis.
+	Basis CostBasis
 }
 
 type CostRow struct {
@@ -73,6 +75,8 @@ type Claim struct {
 	Owner      string
 	LeaseUntil time.Time
 	Now        time.Time
+	// SkipEngines names engines that may not start. Their agent runs stay queued.
+	SkipEngines []string
 }
 
 // Every Save is one conditional UPDATE on id, state and revision. Atomic's fn must use only the repository it is given.

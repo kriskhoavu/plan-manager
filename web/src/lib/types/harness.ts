@@ -189,6 +189,15 @@ export interface HarnessEngineStatus {
   available: boolean;
   version?: string;
   limits?: string[];
+  /** Why a headless server starts no agent run on this engine. */
+  problem?: string;
+}
+
+/** The daily stop on billed cost. */
+export interface HarnessBudget {
+  dailyUsd: number;
+  billedTodayUsd: number;
+  reached: boolean;
 }
 
 export interface HarnessStatus {
@@ -202,6 +211,7 @@ export interface HarnessStatus {
   lastEventSeq: number;
   roles: HarnessRoleHealth[];
   engines: HarnessEngineStatus[];
+  budget?: HarnessBudget;
 }
 
 export interface HarnessSourcePoll {

@@ -21,7 +21,7 @@ H1 headless profile ──▶ H2 hosted workspaces ──▶ H3 harness in Cloud
 | H1    | Headless profile        | Backend  | Done    | `make verify`                       |
 | H2    | Hosted workspaces       | Backend  | Done    | `make verify`, `make test-postgres` |
 | H3    | Harness in Cloud        | Full     | Done    | `make verify`, `make test-postgres` |
-| H4    | Engine credentials      | Backend  | Planned | `make verify`                       |
+| H4    | Engine credentials      | Backend  | Done    | `make verify`                       |
 | H5    | Bot creates tasks       | Backend  | Planned | `make verify`                       |
 | H6    | Stack, wiki and docs    | Docs     | Planned | `make verify`, a headless stack run |
 
@@ -81,15 +81,15 @@ H1 headless profile ──▶ H2 hosted workspaces ──▶ H3 harness in Cloud
 
 ### Deliverables
 
-- [ ] Claude Code `DefaultEnv` gains `CLAUDE_CODE_OAUTH_TOKEN` and `ANTHROPIC_AUTH_TOKEN`.
-- [ ] Engine readiness under `headless`: each engine a workspace uses finds exactly one credential from the README's
+- [x] Claude Code `DefaultEnv` gains `CLAUDE_CODE_OAUTH_TOKEN` and `ANTHROPIC_AUTH_TOKEN`.
+- [x] Engine readiness under `headless`: each engine a workspace uses finds exactly one credential from the README's
       table. None or several fails readiness, naming the engine and the names found, never a value.
-- [ ] An agent run whose output shows an authentication failure marks its engine `unavailable`, emits
+- [x] An agent run whose output shows an authentication failure marks its engine `unavailable`, emits
       `engine.unavailable` (outbox and webhook), and the dispatcher starts no run on that engine until restart.
-- [ ] The agent run records whether its cost is billed or estimated. A subscription token is estimated.
-- [ ] `KODE_STREAM_HARNESS_DAILY_BUDGET_USD`: when the day's billed cost reaches it, no agent run starts; the board's
+- [x] The agent run records whether its cost is billed or estimated. A subscription token is estimated.
+- [x] `KODE_STREAM_HARNESS_DAILY_BUDGET_USD`: when the day's billed cost reaches it, no agent run starts; the board's
       **Needs you** says why. Unset means no daily stop.
-- [ ] Tests: readiness with none, one and two credentials; the allow-list passes the token and nothing else; an auth
+- [x] Tests: readiness with none, one and two credentials; the allow-list passes the token and nothing else; an auth
       failure marks the engine and stops dispatch; the budget stop.
 
 ## Phase H5 — Bot creates tasks

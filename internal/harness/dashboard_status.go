@@ -26,6 +26,7 @@ type DashboardEngine struct {
 	Version   string   `json:"version,omitempty"`
 	Path      string   `json:"path,omitempty"`
 	Limits    []string `json:"limits"`
+	Problem   string   `json:"problem,omitempty"`
 }
 
 type DashboardStatus struct {
@@ -43,6 +44,7 @@ type DashboardStatus struct {
 	Workspaces       []WorkspaceHealth `json:"workspaces,omitempty"`
 	Counts           StatusCounts      `json:"counts"`
 	CostTodayUSD     float64           `json:"costTodayUsd"`
+	Budget           *BudgetStatus     `json:"budget,omitempty"`
 	Hint             string            `json:"hint,omitempty"`
 }
 
@@ -55,12 +57,12 @@ var rolePolicyOf = map[domain.RoleKey]domain.Role{
 
 func (s *Service) DashboardStatus(ctx context.Context) (DashboardStatus, error) {
 	status, err := s.Status(ctx)
-	view := DashboardStatus{Enabled: status.Enabled, StorageSupported: status.StorageSupported, Mode: status.Mode, Running: status.Running, AutoStart: status.AutoStart, AskQuestions: status.AskQuestions, WaitingCount: status.Counts.WaitingApprovals, LastEventSeq: status.LastEventSeq, Roles: []DashboardRole{}, Engines: []DashboardEngine{}, Sources: status.Sources, Workspaces: status.Workspaces, Counts: status.Counts, CostTodayUSD: status.CostTodayUSD, Hint: status.Hint}
+	view := DashboardStatus{Enabled: status.Enabled, StorageSupported: status.StorageSupported, Mode: status.Mode, Running: status.Running, AutoStart: status.AutoStart, AskQuestions: status.AskQuestions, WaitingCount: status.Counts.WaitingApprovals, LastEventSeq: status.LastEventSeq, Roles: []DashboardRole{}, Engines: []DashboardEngine{}, Sources: status.Sources, Workspaces: status.Workspaces, Counts: status.Counts, CostTodayUSD: status.CostTodayUSD, Budget: status.Budget, Hint: status.Hint}
 	if err != nil {
 		return view, err
 	}
 	for _, engine := range status.Engines {
-		view.Engines = append(view.Engines, DashboardEngine{ID: engine.ID, Available: engine.Available, Version: engine.Version, Path: engine.Path, Limits: engine.Unsupported})
+		view.Engines = append(view.Engines, DashboardEngine{ID: engine.ID, Available: engine.Available, Version: engine.Version, Path: engine.Path, Limits: engine.Unsupported, Problem: engine.Problem})
 	}
 	if !s.Supported() {
 		return view, nil

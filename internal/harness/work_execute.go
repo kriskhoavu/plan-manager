@@ -148,6 +148,9 @@ func (e *agentExecution) conclude(result ports.Result) agentOutcome {
 	outcome := agentOutcome{result: result}
 	outcome.report, outcome.reportErr = brief.ReadReport(e.run.WorktreePath, result.FinalText, e.agentRun.Role)
 	succeeded := !result.IsError && outcome.reportErr == nil
+	if !succeeded && authFailure(result) {
+		e.s.markEngineUnavailable(e.ctx, e.agentRun.Engine)
+	}
 	if succeeded && producer(e.agentRun.Role) {
 		outcome.outOfScope, outcome.gate, outcome.checkErr = e.s.afterProducer(e.ctx, e.run, e.agentRun, e.settings, e.lease)
 		if _, stat, err := e.s.worktrees.Diff(e.ctx, e.run.WorktreePath, e.run.BaseCommit); err == nil {
@@ -171,6 +174,7 @@ func (e *agentExecution) finish(outcome agentOutcome) {
 		}
 		current.Usage, current.CostUSD, current.Turns, current.DurationMs = result.Usage, result.CostUSD, result.Turns, result.DurationMs
 		current.Usage.CostUSD = result.CostUSD
+		current.CostBasis = e.s.costBasis(current.Engine)
 		exitCode := result.ExitCode
 		current.ExitCode, current.StopReason, current.DiffStat = &exitCode, result.StopReason, outcome.diffStat
 		current.OutOfScope, current.HarnessGate, current.Commit = outcome.outOfScope, outcome.gate, outcome.commit

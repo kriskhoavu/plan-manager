@@ -88,6 +88,7 @@ const (
 	EventRoleResumed        EventKind = "role.resumed"
 	EventSettingsUpdated    EventKind = "settings.updated"
 	EventNotificationFailed EventKind = "notification.failed"
+	EventEngineUnavailable  EventKind = "engine.unavailable"
 )
 
 type Event struct {

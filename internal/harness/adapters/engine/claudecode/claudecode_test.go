@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"kode-stream/internal/harness/adapters/engine/process"
 	"kode-stream/internal/harness/ports"
 )
 
@@ -127,5 +128,22 @@ func TestClaudeCodeAdapterCancelsTheProcessGroup(t *testing.T) {
 	quick, _ := fakeClaude(t, "success")
 	if detection := newEngine(quick).Detect(context.Background()); !detection.Available || detection.Path != quick {
 		t.Fatalf("detection = %#v", detection)
+	}
+}
+
+func TestTheAllowListPassesTheTokenAndNothingElse(t *testing.T) {
+	getenv := func(name string) string {
+		return map[string]string{"CLAUDE_CODE_OAUTH_TOKEN": "oauth", "ANTHROPIC_AUTH_TOKEN": "auth", "SECRET_TOKEN": "leak", "GITHUB_TOKEN": "push"}[name]
+	}
+	env := strings.Join(process.Environment(getenv, DefaultEnv, nil), "\n")
+	for _, want := range []string{"CLAUDE_CODE_OAUTH_TOKEN=oauth", "ANTHROPIC_AUTH_TOKEN=auth"} {
+		if !strings.Contains(env, want) {
+			t.Fatalf("env lacks %s:\n%s", want, env)
+		}
+	}
+	for _, leak := range []string{"leak", "push"} {
+		if strings.Contains(env, leak) {
+			t.Fatalf("env leaks %s:\n%s", leak, env)
+		}
 	}
 }
