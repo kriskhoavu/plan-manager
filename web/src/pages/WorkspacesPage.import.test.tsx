@@ -36,7 +36,7 @@ describe('existing workspace import state', () => {
 	it('renders Cloud Agent registration controls in Cloud mode', async () => {
 		vi.spyOn(api, 'systemConfigPaths').mockResolvedValue({ dataDir: '/data', defaultDataDir: '/default', cloneRootDir: '/data/clones', registryFile: '/data/workspaces.yaml' });
 		vi.spyOn(api, 'createAgentConnectToken').mockResolvedValue({ token: 'token', expiresAt: '2026-07-15T00:00:00Z', deepLink: 'kodestream://connect?token=token' });
-		render(<WorkspacesPage workspaces={[]} runtimeContext={{ mode: 'cloud', role: 'editor', capabilities: { read: true, write: true, workspace_registration: true, git: true, system: false, terminal: true, ai: true, runtime: true, verification: true }, agent: { available: false, status: 'offline' } }} onChanged={vi.fn()} />);
+		render(<WorkspacesPage workspaces={[]} runtimeContext={{ mode: 'cloud', role: 'editor', capabilities: { read: true, write: true, workspace_registration: true, git: true, system: false, terminal: true, ai: true, runtime: true, verification: true, harness: true }, agent: { available: false, status: 'offline' } }} onChanged={vi.fn()} />);
 
 		fireEvent.click(screen.getByRole('button', { name: 'Add workspace' }));
 
@@ -70,7 +70,7 @@ describe('existing workspace import state', () => {
 
 	it('renders Cloud Agent workspace metadata without direct path reveal', () => {
 		vi.spyOn(api, 'systemConfigPaths').mockResolvedValue({ dataDir: '/data', defaultDataDir: '/default', cloneRootDir: '/data/clones', registryFile: '/data/workspaces.yaml' });
-		render(<WorkspacesPage workspaces={[{ id: 'cloud', name: 'Cloud Repo', path: '', location: 'cloud_agent', localRootLabel: '.../repo', remoteUrl: 'git@example.com:repo.git', agentId: 'agent-1', scanStatus: 'published', baselineBranch: 'main', sources: ['plans'], createdAt: '' }]} runtimeContext={{ mode: 'cloud', role: 'editor', capabilities: { read: true, write: true, workspace_registration: true, git: true, system: false, terminal: true, ai: true, runtime: true, verification: true }, agent: { available: true, status: 'connected' } }} onChanged={vi.fn()} />);
+		render(<WorkspacesPage workspaces={[{ id: 'cloud', name: 'Cloud Repo', path: '', location: 'cloud_agent', localRootLabel: '.../repo', remoteUrl: 'git@example.com:repo.git', agentId: 'agent-1', scanStatus: 'published', baselineBranch: 'main', sources: ['plans'], createdAt: '' }]} runtimeContext={{ mode: 'cloud', role: 'editor', capabilities: { read: true, write: true, workspace_registration: true, git: true, system: false, terminal: true, ai: true, runtime: true, verification: true, harness: true }, agent: { available: true, status: 'connected' } }} onChanged={vi.fn()} />);
 
 		expect(screen.getByText('Cloud Agent')).toBeInTheDocument();
 		expect(screen.getAllByText('.../repo')).toHaveLength(2);
@@ -81,7 +81,7 @@ describe('existing workspace import state', () => {
 
 	it('gates Cloud workspace commands when role or agent state disallows them', () => {
 		vi.spyOn(api, 'systemConfigPaths').mockResolvedValue({ dataDir: '/data', defaultDataDir: '/default', cloneRootDir: '/data/clones', registryFile: '/data/workspaces.yaml' });
-		render(<WorkspacesPage workspaces={[{ id: 'cloud', name: 'Cloud Repo', path: '', location: 'cloud_agent', localRootLabel: '.../repo', agentId: 'agent-1', scanStatus: 'offline', baselineBranch: 'main', sources: ['plans'], createdAt: '' }]} runtimeContext={{ mode: 'cloud', role: 'viewer', capabilities: { read: true, write: false, workspace_registration: false, git: true, system: false, terminal: false, ai: false, runtime: false, verification: false }, agent: { available: false, status: 'offline' } }} onChanged={vi.fn()} />);
+		render(<WorkspacesPage workspaces={[{ id: 'cloud', name: 'Cloud Repo', path: '', location: 'cloud_agent', localRootLabel: '.../repo', agentId: 'agent-1', scanStatus: 'offline', baselineBranch: 'main', sources: ['plans'], createdAt: '' }]} runtimeContext={{ mode: 'cloud', role: 'viewer', capabilities: { read: true, write: false, workspace_registration: false, git: true, system: false, terminal: false, ai: false, runtime: false, verification: false, harness: false }, agent: { available: false, status: 'offline' } }} onChanged={vi.fn()} />);
 
 		expect(screen.getByRole('button', { name: 'Add workspace' })).toBeDisabled();
 		expect(screen.getByRole('button', { name: 'Scan all' })).toBeDisabled();

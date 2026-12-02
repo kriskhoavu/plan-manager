@@ -148,7 +148,7 @@ func TestHarnessRoutesNeedTheHarnessCapabilityToChange(t *testing.T) {
 			if policy.capability != models.CapabilityHarness || !policy.csrf {
 				t.Fatalf("%s %s policy = %#v", route.method, route.path, policy)
 			}
-			if roleCanAccess(models.CloudRoleViewer, policy) || !roleCanAccess(models.CloudRoleEditor, policy) {
+			if roleCanAccess(models.CloudProfileDefault, models.CloudRoleViewer, policy) || !roleCanAccess(models.CloudProfileDefault, models.CloudRoleEditor, policy) {
 				t.Fatalf("%s %s role matrix is wrong", route.method, route.path)
 			}
 		} else if policy.capability != models.CapabilityRead {

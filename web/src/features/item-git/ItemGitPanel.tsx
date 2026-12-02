@@ -3,6 +3,7 @@ import type { GitChange } from '../../lib/types';
 import { RecentGitActivity } from '../../components/RecentGitActivity';
 import { readTogglePreference, writePreference } from '../../shared/preferences/store';
 import type { ItemGit } from './useItemGit';
+import { useCapability } from '../../app/runtimeCapabilities';
 
 export function ItemGitPanel({ git, className, activityOpenPreference, branchPlaceholder, onOpenPath, unavailable }: {
 	git: ItemGit;
@@ -13,7 +14,16 @@ export function ItemGitPanel({ git, className, activityOpenPreference, branchPla
 	unavailable: { className: string; hint: string };
 }) {
 	const [activityOpen, setActivityOpen] = useState(() => readTogglePreference(activityOpenPreference));
+	const gitAllowed = useCapability('git');
 	const { status, busy } = git;
+	if (!gitAllowed) {
+		return (
+			<div className={unavailable.className}>
+				<strong>Git is off on this server</strong>
+				<span>Check the branch out on your own machine to work with it.</span>
+			</div>
+		);
+	}
 	if (!status) {
 		return (
 			<div className={unavailable.className}>

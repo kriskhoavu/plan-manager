@@ -4,27 +4,12 @@ import type { AppState, RuntimeContext, WorkspaceConfig } from '../lib/types';
 import { pathForRoute, routeDescriptors, routeFromLocation } from './router';
 import type { Route } from './router';
 import { readStringPreference, removePreference, writePreference } from '../shared/preferences/store';
-
-const localRuntimeContext: RuntimeContext = {
-  mode: 'local',
-  role: 'admin',
-  capabilities: {
-    read: true,
-    write: true,
-    workspace_registration: true,
-    git: true,
-    system: true,
-    terminal: true,
-    ai: true,
-    runtime: true,
-    verification: true
-  },
-  agent: { available: true, status: 'local' }
-};
+import { localRuntimeContext } from './runtimeCapabilities';
 
 function normalizeRuntimeContext(state?: AppState): RuntimeContext {
   return {
     mode: state?.mode === 'cloud' ? 'cloud' : 'local',
+    profile: state?.mode === 'cloud' && state.profile === 'headless' ? 'headless' : undefined,
     user: state?.user,
     role: state?.role ?? (state?.mode === 'cloud' ? undefined : 'admin'),
     capabilities: { ...localRuntimeContext.capabilities, ...(state?.capabilities ?? {}) },
@@ -35,7 +20,7 @@ function normalizeRuntimeContext(state?: AppState): RuntimeContext {
 const unavailableRuntimeContext: RuntimeContext = {
   mode: 'cloud', role: 'viewer', capabilities: {
     read: false, write: false, workspace_registration: false, git: false, system: false,
-    terminal: false, ai: false, runtime: false, verification: false
+    terminal: false, ai: false, runtime: false, verification: false, harness: false
   }, agent: { available: false, status: 'offline' }
 };
 

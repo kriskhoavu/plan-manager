@@ -50,6 +50,7 @@ func (a *healthController) health(w http.ResponseWriter, r *http.Request) {
 func (a *stateController) state(w http.ResponseWriter, r *http.Request) {
 	state, err := a.workspaces.State()
 	state.Mode = a.runtimeConfig.Mode
+	state.Profile = a.runtimeConfig.Profile
 	state.User = a.runtimeConfig.User
 	state.Role = a.runtimeConfig.Role
 	state.Capabilities = a.runtimeConfig.Capabilities
@@ -57,7 +58,7 @@ func (a *stateController) state(w http.ResponseWriter, r *http.Request) {
 	if session, ok := cloudSessionFromContext(r.Context()); ok {
 		state.User = &session.User
 		state.Role = session.User.Role
-		state.Capabilities = roleCapabilities(session.User.Role)
+		state.Capabilities = roleCapabilities(a.runtimeConfig.Profile, session.User.Role)
 	}
 	respond(w, state, err)
 }

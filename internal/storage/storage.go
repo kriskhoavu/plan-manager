@@ -187,6 +187,9 @@ func ResolveConfig(runtime system.RuntimeConfig, paths system.Paths, getenv func
 	if config.StorageOption == StorageOptionDataDir && config.Driver != StorageDriverFile {
 		return Config{}, fmt.Errorf("%s=datadir requires %s=file", EnvStorageOption, EnvStorageDriver)
 	}
+	if runtime.Profile == models.CloudProfileHeadless && config.Driver != StorageDriverPostgres {
+		return Config{}, fmt.Errorf("%s=%s requires %s=postgres", system.EnvCloudProfile, runtime.Profile, EnvStorageDriver)
+	}
 	if runtime.Mode == models.RuntimeModeCloud && config.Driver != StorageDriverPostgres {
 		return Config{}, fmt.Errorf("cloud mode requires %s=database with %s=postgres", EnvStorageOption, EnvStorageDriver)
 	}

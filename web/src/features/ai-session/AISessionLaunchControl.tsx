@@ -7,8 +7,10 @@ import { appendJiraDescriptionPrompt } from './jiraPrompt';
 import { readAISessionPreference, saveAISessionPreference } from './preferences';
 import { openEmbeddedSession } from './terminalSessions';
 import { toolLabel as label } from './providerDisplay';
+import { useCapability } from '../../app/runtimeCapabilities';
 
 export function AISessionLaunchControl({ itemId, disabled, onLaunched, onError, onEmbeddedLaunched, buttonLabel = 'Open AI session' }: { itemId: string; disabled?: boolean; onLaunched: (message: string) => void; onError: (error: unknown) => void; onEmbeddedLaunched?: (result: EmbeddedAISessionResult) => void; buttonLabel?: string }) {
+  const aiAllowed = useCapability('ai');
   const showEmbedded = onEmbeddedLaunched ?? openEmbeddedSession;
   const [preference, setPreference] = useState<AISessionLaunchInput | null>(readAISessionPreference);
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -46,6 +48,7 @@ export function AISessionLaunchControl({ itemId, disabled, onLaunched, onError, 
 		else onLaunched(launchMessage(result));
   };
 
+  if (!aiAllowed) return null;
   return <>
     <div className="ai-launch-split">
       <button className={`primary ai-launch-main${preference ? ' ai-launch-main-saved' : ''}`} type="button" disabled={disabled || launching} aria-label={preference ? `Open AI session using saved choice: ${savedChoice}` : 'Open AI session'} title={preference ? `Saved choice: ${savedChoice}` : 'Configure your first AI session'} onClick={() => void quickLaunch()}><Bot size={16} /> {launching ? 'Opening...' : buttonLabel} {preference && <span className="ai-launch-saved-indicator" aria-hidden="true" />}</button>

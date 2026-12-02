@@ -54,7 +54,8 @@ export type WorkspaceLocation = 'local_path' | 'cloud_agent' | 'cloud_remote_sna
 export type WorkspaceAccessMode = 'agent_backed' | 'remote_snapshot';
 export type RuntimeMode = 'local' | 'cloud';
 export type CloudRole = 'admin' | 'editor' | 'viewer';
-export type Capability = 'read' | 'write' | 'workspace_registration' | 'git' | 'system' | 'terminal' | 'ai' | 'runtime' | 'verification';
+export type CloudProfile = 'headless';
+export type Capability = 'read' | 'write' | 'workspace_registration' | 'git' | 'system' | 'terminal' | 'ai' | 'runtime' | 'verification' | 'harness';
 
 export interface CloudUser {
   id: string;
@@ -86,6 +87,7 @@ export interface AgentConnectToken {
 
 export interface RuntimeContext {
   mode: RuntimeMode;
+  profile?: CloudProfile;
   user?: CloudUser;
   role?: CloudRole;
   capabilities: Record<Capability, boolean>;

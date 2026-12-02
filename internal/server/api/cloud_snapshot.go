@@ -40,10 +40,10 @@ func snapshotCapabilities() map[string]bool {
 	return map[string]bool{"read": true, "snapshot_selection": true, "terminal_handoff": true, "write": false, "git": false, "terminal": false, "ai": false, "runtime": false, "verification": false}
 }
 
-func snapshotActionCapabilities(role models.CloudRole, workspace models.WorkspaceConfig) map[models.WorkspaceAction]models.ActionCapability {
+func snapshotActionCapabilities(profile models.CloudProfile, role models.CloudRole, workspace models.WorkspaceConfig) map[models.WorkspaceAction]models.ActionCapability {
 	return workspacecap.ResolveActionCapabilities(workspacecap.ActionCapabilityInput{
 		Axes:               workspacecap.ProviderAxes(models.RuntimeModeCloud, models.AppStateDatastorePostgres, workspace),
-		Authorization:      roleCapabilities(role),
+		Authorization:      roleCapabilities(profile, role),
 		ContentAvailable:   true,
 		ExecutionAvailable: false,
 		Writable:           false,
@@ -61,7 +61,7 @@ func (a *cloudController) cloudSnapshotInfo(w http.ResponseWriter, r *http.Reque
 		writeSnapshotError(w, err, "remote snapshot is unavailable")
 		return
 	}
-	writeJSON(w, http.StatusOK, remoteSnapshotView{Workspace: resolved, Capabilities: snapshotCapabilities(), Actions: snapshotActionCapabilities(session.User.Role, resolved)})
+	writeJSON(w, http.StatusOK, remoteSnapshotView{Workspace: resolved, Capabilities: snapshotCapabilities(), Actions: snapshotActionCapabilities(a.runtimeConfig.Profile, session.User.Role, resolved)})
 }
 
 func (a *cloudController) cloudSnapshotTree(w http.ResponseWriter, r *http.Request) {

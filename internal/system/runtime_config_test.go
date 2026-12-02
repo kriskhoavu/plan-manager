@@ -1,6 +1,7 @@
 package system
 
 import (
+	"strings"
 	"testing"
 
 	"kode-stream/internal/common/models"
@@ -129,5 +130,28 @@ func TestResolveRuntimeConfigUsesExplicitBindAddress(t *testing.T) {
 	}
 	if config.BindAddress != "127.0.0.2" {
 		t.Fatalf("bind address = %q", config.BindAddress)
+	}
+}
+
+func TestResolveRuntimeConfigHeadlessProfile(t *testing.T) {
+	env := func(values map[string]string) func(string) string {
+		return func(key string) string { return values[key] }
+	}
+	config, err := ResolveRuntimeConfigFromEnv(env(map[string]string{EnvRuntimeMode: "cloud", EnvCloudProfile: "headless"}))
+	if err != nil || config.Profile != models.CloudProfileHeadless {
+		t.Fatalf("config = %#v err = %v", config, err)
+	}
+	cases := []struct {
+		values map[string]string
+		want   string
+	}{
+		{map[string]string{EnvRuntimeMode: "cloud", EnvCloudProfile: "shared"}, EnvCloudProfile + " must be headless or unset"},
+		{map[string]string{EnvCloudProfile: "headless"}, EnvRuntimeMode + "=cloud"},
+		{map[string]string{EnvRuntimeMode: "cloud", EnvCloudProfile: "headless", EnvAuthMode: "app_oidc"}, EnvAuthMode + "=oauth2_proxy"},
+	}
+	for _, tc := range cases {
+		if _, err := ResolveRuntimeConfigFromEnv(env(tc.values)); err == nil || !strings.Contains(err.Error(), tc.want) {
+			t.Errorf("%v: err = %v, want %q", tc.values, err, tc.want)
+		}
 	}
 }

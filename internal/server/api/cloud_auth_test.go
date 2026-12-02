@@ -219,11 +219,11 @@ func TestCloudSystemAndStorageRoutesRequireSystemCapabilityForReads(t *testing.T
 				t.Fatalf("%s %s policy = %#v", route.method, route.path, policy)
 			}
 			for _, role := range []models.CloudRole{models.CloudRoleViewer, models.CloudRoleEditor} {
-				if roleCanAccess(role, policy) {
+				if roleCanAccess(models.CloudProfileDefault, role, policy) {
 					t.Fatalf("role %q unexpectedly accesses %s %s", role, route.method, route.path)
 				}
 			}
-			if !roleCanAccess(models.CloudRoleAdmin, policy) {
+			if !roleCanAccess(models.CloudProfileDefault, models.CloudRoleAdmin, policy) {
 				t.Fatalf("admin lost System capability for %s %s", route.method, route.path)
 			}
 		}

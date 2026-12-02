@@ -43,8 +43,10 @@ import { visibleItemWarnings } from '../features/item-workspace/itemFormat';
 import { DiffPanel } from '../features/item-workspace/DiffPanel';
 import { TreeNode } from '../features/item-workspace/FileTreeNode';
 import { EmptyDocumentState, StatusBadge } from '../features/item-workspace/ItemBadges';
+import { useCapability } from '../app/runtimeCapabilities';
 
 export function ItemWorkspacePage({ itemId, view, onViewChange, refreshKey, workspaces, onBack, onContentChanged }: { itemId: string; /** `run` shows the item's harness run whole, full width. */ view?: ItemView; onViewChange?: (view?: ItemView) => void; refreshKey: number; workspaces: WorkspaceConfig[]; onBack: () => void; onContentChanged?: () => void | Promise<void> }) {
+  const canWrite = useCapability('write');
   const [plan, setPlan] = useState<ItemDetail | null>(null);
   const [files, setFiles] = useState<FileNode[]>([]);
   const [metadataDraft, setMetadataDraft] = useState<ItemMetadataUpdateInput>({});
@@ -680,7 +682,7 @@ export function ItemWorkspacePage({ itemId, view, onViewChange, refreshKey, work
               className="raw-editor"
               value={file ? editorContent : (hasFiles ? 'Select a file.' : 'No files found in this plan.')}
               onChange={(event) => setEditorContent(event.target.value)}
-              disabled={!file || !file.editable}
+              disabled={!file || !file.editable || !canWrite}
               spellCheck={false}
             />
           )}

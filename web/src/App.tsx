@@ -13,6 +13,7 @@ import { useQuickSwitcher } from './features/search/hooks';
 import { useAppSettings } from './features/settings/appSettings';
 import { EmbeddedTerminalDock } from './features/ai-session/EmbeddedTerminalDock';
 import { readStringPreference, writePreference } from './shared/preferences/store';
+import { RuntimeContextProvider } from './app/runtimeCapabilities';
 import './features/harness/harness.css';
 
 const WorkstreamPage = lazy(() => import('./pages/WorkstreamPage').then((module) => ({ default: module.WorkstreamPage })));
@@ -50,7 +51,7 @@ export function App() {
   const workspaceMenuRef = useRef<HTMLDivElement | null>(null);
   const profileMenuRef = useRef<HTMLDivElement | null>(null);
   const cloudUserLabel = runtimeContext.user?.name || runtimeContext.user?.email || runtimeContext.user?.id || 'Cloud user';
-  const modeLabel = dataStatus === 'unavailable' ? 'Runtime unavailable' : runtimeContext.mode === 'cloud' ? `Cloud · ${runtimeContext.role ?? 'viewer'} · ${runtimeContext.agent.status}` : 'Local';
+  const modeLabel = dataStatus === 'unavailable' ? 'Runtime unavailable' : runtimeContext.mode === 'cloud' ? (runtimeContext.profile === 'headless' ? `Cloud · headless · ${runtimeContext.role ?? 'viewer'}` : `Cloud · ${runtimeContext.role ?? 'viewer'} · ${runtimeContext.agent.status}`) : 'Local';
 
   useDismiss(workspaceMenuRef, workspaceMenuOpen, () => setWorkspaceMenuOpen(false));
   useDismiss(profileMenuRef, profileMenuOpen, () => setProfileMenuOpen(false));
@@ -70,6 +71,7 @@ export function App() {
   const shellClasses = ['app-shell', leftNavCollapsed ? 'left-nav-collapsed' : '', band].filter(Boolean).join(' ');
 
   return (
+    <RuntimeContextProvider value={runtimeContext}>
     <div className={shellClasses}>
       {band && <HeaderBackdrop variant={appSettings.headerBackdrop} />}
       <LeftNav route={route} navigate={navigate} workspaces={workspaces} activeWorkspaceId={activeRepo?.id} lastSync={lastSync} collapsed={leftNavCollapsed} onToggle={toggleLeftNav} onSelectWorkspace={selectWorkspace} />
@@ -209,6 +211,7 @@ export function App() {
       </nav>
 		<EmbeddedTerminalDock workspaces={workspaces} />
     </div>
+    </RuntimeContextProvider>
   );
 }
 

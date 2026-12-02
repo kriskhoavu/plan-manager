@@ -19,7 +19,8 @@ type workspaceAccessAdapter interface {
 }
 
 type agentAccessAdapter struct {
-	agents *cloudAgentStore
+	agents  *cloudAgentStore
+	profile models.CloudProfile
 }
 
 func (a agentAccessAdapter) Command(session cloudSession, workspace models.WorkspaceConfig, input cloudCommandInput) (models.CommandResult, int, string) {
@@ -31,7 +32,7 @@ func (a agentAccessAdapter) Command(session cloudSession, workspace models.Works
 	if action, ok := commandAction(capability); ok {
 		resolved := workspacecap.ResolveActionCapabilities(workspacecap.ActionCapabilityInput{
 			Axes:               workspacecap.ProviderAxes(models.RuntimeModeCloud, models.AppStateDatastorePostgres, workspace),
-			Authorization:      roleCapabilities(session.User.Role),
+			Authorization:      roleCapabilities(a.profile, session.User.Role),
 			ContentAvailable:   connected,
 			ExecutionAvailable: connected,
 			Writable:           true,
@@ -42,7 +43,7 @@ func (a agentAccessAdapter) Command(session cloudSession, workspace models.Works
 	} else if !connected {
 		return models.CommandResult{}, http.StatusServiceUnavailable, "Cloud Agent is offline"
 	}
-	if !roleCapabilities(session.User.Role)[capability] {
+	if !roleCapabilities(a.profile, session.User.Role)[capability] {
 		return models.CommandResult{}, http.StatusForbidden, "role cannot run this command"
 	}
 	// No durable command queue exists yet, so refuse work that cannot be delivered exactly once.
@@ -80,7 +81,7 @@ func actionCapabilityHTTPStatus(state models.ActionCapabilityState) int {
 func (a *cloudController) workspaceAccessAdapter(workspace models.WorkspaceConfig) (workspaceAccessAdapter, int, string) {
 	switch workspace.AccessMode {
 	case "", models.WorkspaceAccessModeAgentBacked:
-		return agentAccessAdapter{agents: a.agents}, http.StatusOK, ""
+		return agentAccessAdapter{agents: a.agents, profile: a.runtimeConfig.Profile}, http.StatusOK, ""
 	case models.WorkspaceAccessModeRemoteSnapshot:
 		return remoteSnapshotAdapter{providers: a.providers}, http.StatusOK, ""
 	default:

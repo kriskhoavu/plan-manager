@@ -23,6 +23,7 @@ import { ExplorerInspector } from '../features/workstream-explorer/ExplorerInspe
 import { ExplorerTreeRow, ExplorerUnifiedSearchResults, ExplorerPathDialog, ExplorerEmpty, ExplorerDiff } from '../features/workstream-explorer/ExplorerParts';
 import { type EditorTab, type PathDialog, type ExplorerUnifiedResult, type OpenWorkspaceFileTab, type ExplorerRightPanelProps } from '../features/workstream-explorer/explorerPageTypes';
 import { tabKey, restrictRowsToRoot } from '../features/workstream-explorer/explorerLayout';
+import { useCapability } from '../app/runtimeCapabilities';
 
 const workspaceTabKey = (tab: OpenWorkspaceFileTab) => tabKey(tab.workspaceId, tab.path);
 
@@ -40,6 +41,7 @@ export function WorkstreamExplorer({ workspaces, location, onLocationChange, emb
   agentArea?: { content: ReactNode; active: boolean };
   rightPanel?: ExplorerRightPanelProps;
 }) {
+  const canWrite = useCapability('write');
   const explorer = useWorkstreamExplorer(workspaces, location, onLocationChange);
   const [tab, setTab] = useState<EditorTab>('preview');
   const [diff, setDiff] = useState('');
@@ -395,7 +397,7 @@ export function WorkstreamExplorer({ workspaces, location, onLocationChange, emb
             void api.scan(location.workspaceId).then(() => { setRefreshWarning(''); explorer.refresh(); }).catch((caught) => showError(caught, 'Workspace refresh failed'));
           }}>Retry workspace refresh</button></div>}
 		  {tab === 'preview' && (editor.file ? <ContentViewer file={editor.file} content={editor.content} selection={matchContext} modeSwitch={false} /> : <ExplorerEmpty row={selectedRow} />)}
-          {tab === 'raw' && <textarea className="raw-editor" value={editor.file ? editor.content : 'Select a file.'} disabled={!editor.file?.editable} onChange={(event) => editor.setContent(event.target.value)} spellCheck={false} />}
+          {tab === 'raw' && <textarea className="raw-editor" value={editor.file ? editor.content : 'Select a file.'} disabled={!editor.file?.editable || !canWrite} onChange={(event) => editor.setContent(event.target.value)} spellCheck={false} />}
           {tab === 'diff' && <ExplorerDiff diff={diff} onRevert={() => setRevertOpen(true)} disabled={!editor.file || reverting} />}
           </>}
         </main>

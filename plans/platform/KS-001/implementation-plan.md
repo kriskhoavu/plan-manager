@@ -18,7 +18,7 @@ H1 headless profile ──▶ H2 hosted workspaces ──▶ H3 harness in Cloud
 
 | Phase | Name                    | Track    | Status  | Verification                        |
 |-------|-------------------------|----------|---------|-------------------------------------|
-| H1    | Headless profile        | Backend  | Planned | `make verify`                       |
+| H1    | Headless profile        | Backend  | Done    | `make verify`                       |
 | H2    | Hosted workspaces       | Backend  | Planned | `make verify`, `make test-postgres` |
 | H3    | Harness in Cloud        | Full     | Planned | `make verify`, `make test-postgres` |
 | H4    | Engine credentials      | Backend  | Planned | `make verify`                       |
@@ -38,13 +38,13 @@ H1 headless profile ──▶ H2 hosted workspaces ──▶ H3 harness in Cloud
 
 ### Deliverables
 
-- [ ] Runtime configuration reads `KODE_STREAM_CLOUD_PROFILE`. `headless` requires Cloud mode, `oauth2_proxy` and the
+- [x] Runtime configuration reads `KODE_STREAM_CLOUD_PROFILE`. `headless` requires Cloud mode, `oauth2_proxy` and the
       Postgres provider, and start fails naming the missing one.
-- [ ] `roleCapabilities` takes the profile. Under `headless`: `read` for every role, `harness` for editor and admin,
+- [x] `roleCapabilities` takes the profile. Under `headless`: `read` for every role, `harness` for editor and admin,
       `system` for admin, every other capability off for every role.
-- [ ] `/api/system/capabilities` (or the route the UI reads them from) reports the profile, so the UI hides terminal,
+- [x] `/api/system/capabilities` (or the route the UI reads them from) reports the profile, so the UI hides terminal,
       AI session, Git and file-write controls.
-- [ ] Tests: the route inventory under `headless` gives 403 for each `terminal`, `ai`, `git`, `write`, `runtime`,
+- [x] Tests: the route inventory under `headless` gives 403 for each `terminal`, `ai`, `git`, `write`, `runtime`,
       `verification` and `workspace_registration` route for an admin; the default Cloud profile is unchanged.
 
 ## Phase H2 — Hosted workspaces

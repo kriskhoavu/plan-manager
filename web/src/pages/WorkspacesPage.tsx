@@ -30,7 +30,7 @@ const maxRegistrationLogChars = 256 * 1024;
 const localRuntimeContext: RuntimeContext = {
   mode: 'local',
   role: 'admin',
-  capabilities: { read: true, write: true, workspace_registration: true, git: true, system: true, terminal: true, ai: true, runtime: true, verification: true },
+  capabilities: { read: true, write: true, workspace_registration: true, git: true, system: true, terminal: true, ai: true, runtime: true, verification: true, harness: true },
   agent: { available: true, status: 'local' }
 };
 export function WorkspacesPage({ workspaces, runtimeContext = localRuntimeContext, onChanged }: { workspaces: WorkspaceConfig[]; runtimeContext?: RuntimeContext; onChanged: () => void | Promise<void> }) {

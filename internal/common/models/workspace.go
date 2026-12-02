@@ -154,6 +154,13 @@ const (
 	RuntimeModeCloud RuntimeMode = "cloud"
 )
 
+type CloudProfile string
+
+const (
+	CloudProfileDefault  CloudProfile = ""
+	CloudProfileHeadless CloudProfile = "headless"
+)
+
 type CloudRole string
 
 const (

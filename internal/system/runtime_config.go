@@ -20,10 +20,12 @@ const (
 	EnvPublicURL         = "KODE_STREAM_PUBLIC_URL"
 	EnvAdminUsers        = "KODE_STREAM_ADMIN_USERS"
 	EnvTrustedProxyCIDRs = "KODE_STREAM_TRUSTED_PROXY_CIDRS"
+	EnvCloudProfile      = "KODE_STREAM_CLOUD_PROFILE"
 )
 
 type RuntimeConfig struct {
 	Mode              models.RuntimeMode         `json:"mode"`
+	Profile           models.CloudProfile        `json:"profile,omitempty"`
 	AuthMode          string                     `json:"-"`
 	BindAddress       string                     `json:"bindAddress"`
 	CookieSecret      string                     `json:"-"`
@@ -61,8 +63,14 @@ func ResolveRuntimeConfigFromEnv(getenv func(string) string) (RuntimeConfig, err
 		}
 	}
 
+	profile := models.CloudProfile(strings.ToLower(strings.TrimSpace(getenv(EnvCloudProfile))))
+	if profile != models.CloudProfileDefault && profile != models.CloudProfileHeadless {
+		return RuntimeConfig{}, fmt.Errorf("%s must be headless or unset", EnvCloudProfile)
+	}
+
 	config := RuntimeConfig{
 		Mode:              mode,
+		Profile:           profile,
 		AuthMode:          strings.TrimSpace(getenv(EnvAuthMode)),
 		BindAddress:       bindAddress,
 		CookieSecret:      strings.TrimSpace(getenv(EnvCookieSecret)),
@@ -77,12 +85,18 @@ func ResolveRuntimeConfigFromEnv(getenv func(string) string) (RuntimeConfig, err
 		Agent:             models.AgentConnection{Available: mode == models.RuntimeModeLocal, Status: "unsupported"},
 	}
 	if mode == models.RuntimeModeLocal {
+		if profile != models.CloudProfileDefault {
+			return RuntimeConfig{}, fmt.Errorf("%s=%s requires %s=cloud", EnvCloudProfile, profile, EnvRuntimeMode)
+		}
 		config.AuthMode = "local"
 		config.Agent.Status = "local"
 		return config, nil
 	}
 	if config.AuthMode == "" {
 		config.AuthMode = "oauth2_proxy"
+	}
+	if profile == models.CloudProfileHeadless && config.AuthMode != "oauth2_proxy" {
+		return RuntimeConfig{}, fmt.Errorf("%s=%s requires %s=oauth2_proxy", EnvCloudProfile, profile, EnvAuthMode)
 	}
 	config.Role = ""
 	config.Agent = models.AgentConnection{Available: false, Status: "offline"}

@@ -78,6 +78,19 @@ func TestResolveConfigByModeAndOption(t *testing.T) {
 	}
 }
 
+func TestResolveConfigHeadlessProfileNamesPostgres(t *testing.T) {
+	headless := system.RuntimeConfig{Mode: models.RuntimeModeCloud, Profile: models.CloudProfileHeadless}
+	paths := system.Paths{SQLiteDatabaseFile: filepath.Join(t.TempDir(), "kode-stream.db")}
+	_, err := ResolveConfig(headless, paths, mapEnv(map[string]string{EnvStorageDriver: StorageDriverSQLite}))
+	if err == nil || !strings.Contains(err.Error(), system.EnvCloudProfile+"=headless requires "+EnvStorageDriver+"=postgres") {
+		t.Fatalf("err = %v", err)
+	}
+	config, err := ResolveConfig(headless, paths, mapEnv(map[string]string{EnvDatabaseURL: "postgres://kode-stream@localhost/kode_stream"}))
+	if err != nil || config.Driver != StorageDriverPostgres {
+		t.Fatalf("config = %#v err = %v", config, err)
+	}
+}
+
 func TestOpenAppOwnedStateRunsSQLiteMigrations(t *testing.T) {
 	dataDir := t.TempDir()
 	paths := system.Paths{

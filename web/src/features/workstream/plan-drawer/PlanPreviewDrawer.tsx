@@ -22,8 +22,10 @@ import { type ItemAgents } from '../useItemSessions';
 import { type CardWork } from '../harnessJoin';
 import { clearTimeoutRef, operationErrorMessage, sameJSON } from '../workstreamUtils';
 import { type DrawerTab, type DrawerSideTab, type DrawerFileOption } from './drawerTypes';
+import { useCapability } from '../../../app/runtimeCapabilities';
 
 export function PlanPreviewDrawer({ itemId, refreshKey, workspaceId, agents, agentFocus, onAgentFocus, onAgentsChanged, work, harness, onRunWithHarness, onClose, onOpenFull, onOpenRun, onChanged }: { itemId: string; refreshKey: number; workspaceId?: string; agents?: ItemAgents; agentFocus?: AgentFocus; onAgentFocus: (focus: AgentFocus | undefined) => void; onAgentsChanged: () => Promise<unknown> | void; work?: CardWork; harness: HarnessController; onRunWithHarness?: () => void; onClose: () => void; onOpenFull: () => void; onOpenRun: () => void; onChanged: () => void | Promise<void> }) {
+  const canWrite = useCapability('write');
   const [agentsMode, setAgentsMode] = useState<AgentsMode>('run');
   const harnessRun = work?.run ? <HarnessRunTab work={work} harness={harness} onOpenConversation={(id) => onAgentFocus({ kind: 'harness', id })} onOpenPlan={(id) => onAgentFocus({ kind: 'harness-plan', id })} onOpenFull={onOpenRun} onTakeOver={() => void takeOverByHand(work, harness).then(({ agentRunId }) => { if (agentRunId) { onAgentFocus({ kind: 'harness', id: agentRunId }); } else { setAgentsMode('sessions'); onAgentFocus({ kind: 'launch' }); } })} /> : undefined;
   const paneHarness: AgentPaneHarness = { client: harness.client, run: work?.run, detail: work?.run ? harness.state.details[work.run.id] : undefined, reload: () => (work?.run ? harness.loadRun(work.run.id) : Promise.resolve()) };
@@ -297,7 +299,7 @@ export function PlanPreviewDrawer({ itemId, refreshKey, workspaceId, agents, age
                   className="drawer-raw drawer-raw-editor"
                   value={file ? editorContent : 'No readable file selected.'}
                   onChange={(event) => setEditorContent(event.target.value)}
-                  disabled={!file || !file.editable}
+                  disabled={!file || !file.editable || !canWrite}
                   spellCheck={false}
                 />
               )}
