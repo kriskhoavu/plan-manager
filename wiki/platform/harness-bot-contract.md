@@ -2,11 +2,12 @@
 slug: platform-harness-bot-contract
 title: Harness Bot Contract
 pageType: REFERENCE
-topics: harness, chat-bot, webex, webhook, hmac, idempotency
+topics: harness, chat-bot, webhook, idempotency, task creation, engine unavailable
 summary: The API chat-bot calls to read and decide harness work, and the signed webhook the harness sends it.
 sourceRef: |
   PM-044 | Solution 03 bot contract
-lastVerified: 2026-11-04
+  KS-001 | Bot creates tasks
+lastVerified: 2026-12-03
 ---
 
 ## Authentication
@@ -27,14 +28,32 @@ lastVerified: 2026-11-04
 - A `question` gate is an agent's own stop. The webhook's `approval` carries its `questions` and the asking `role`. Approving with a reason sends the reason to the agent as the answer. Rejecting cancels the run.
 - The decision is recorded with channel `webex` and actor `webex:<personId>`. The board shows that actor.
 
+## Creating A Task
+<!-- chunkId: platform-harness-bot-contract-creating-a-task -->
+<!-- keywords: bot tasks, jira key, 404, 422, task.created -->
+
+[live] `POST /tasks` takes `workspaceId`, a Jira `key`, `startNow`, `idempotencyKey` and the `person`. The harness reads the ticket itself through the workspace's Jira source, so the bot sends no ticket text. Evidence: `internal/server/api/harness_bot_controller.go:142`, `internal/harness/bot_tasks.go:29`.
+
+| Answer | When                                                                                          |
+|--------|-----------------------------------------------------------------------------------------------|
+| 201    | The task is new. The webhook carries `task.created`                                           |
+| 200    | The key already has a task in that workspace. The same task returns, and nothing is read again |
+| 400    | No `person.personId` or no `idempotencyKey`                                                   |
+| 404    | The workspace is not registered                                                               |
+| 422    | `unreadable_key`: the workspace has no Jira source, or Jira returns no such issue to it       |
+
+The task records channel `webex` and actor `webex:<personId>`. With `startNow`, the task starts at once.
+
 The bot's commands are `/harness status`, `/harness queue [n]`, `/harness run <id>`, `/harness approve <runId> [reason]` and `/harness reject <runId> <reason>`. Each decision needs a draft and a confirm card.
 
 ## Webhook
 <!-- chunkId: platform-harness-bot-contract-webhook -->
 <!-- keywords: outbox, at least once, hmac sha256, back-off, event id -->
 
-[live] Approval requests, finished stages and blocked or finished runs go to an outbox in the same transaction as the event. The harness posts them to `KODE_STREAM_HARNESS_BOT_WEBHOOK_URL`. Evidence: `internal/harness/notify.go:16`.
+[live] Approval requests, finished stages, blocked or finished runs, `task.created` and `engine.unavailable` go to an outbox in the same transaction as the event. The harness posts them to `KODE_STREAM_HARNESS_BOT_WEBHOOK_URL`. Evidence: `internal/harness/notify.go:16`.
 
 [live] Each post carries `X-Harness-Event-Id`, `X-Harness-Attempt` and `X-Harness-Signature: sha256=<HMAC of the body>`. A failure retries after 5 seconds, doubling up to 10 minutes. After five attempts the harness records `notification.failed`. The bot deduplicates on the event ID. Evidence: `internal/harness/adapters/notifier/webhook/webhook.go:28`.
+
+[live] `engine.unavailable` names the engine whose credential was refused. Its summary asks for a new credential and a restart. Evidence: `internal/harness/credentials.go:128`.
 
 The harness these routes serve is [[platform-harness]].

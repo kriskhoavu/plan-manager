@@ -24,6 +24,7 @@ wiki knowledge. It turns Markdown plans and docs in Git into a workflow UI, and 
 | Local application               | User machine, via Homebrew or a local binary  | Full local reads, writes, Git, terminal, AI, runtime and verification | `datadir` (default) or SQLite `database` |
 | Cloud Agent-Backed              | Cloud VM or container plus an Agent on the user machine | Agent connection and metadata. Command delivery is not built  | Postgres `database`                      |
 | Cloud Agentless Remote Snapshot | Cloud VM or container                         | Read-only provider reads pinned to a commit                           | Postgres `database`                      |
+| Cloud headless                  | Cloud VM or container with the coding CLIs    | The harness on hosted workspaces. No terminal, AI session, Git or write | Postgres `database`                    |
 
 Read next:
 
@@ -57,8 +58,9 @@ go build -o ./bin/kode-stream ./cmd/kode-stream
 ./bin/kode-stream serve -port 4317   # or set KODE_STREAM_PORT
 ```
 
-Other stacks: `KODE_STREAM_STORAGE_OPTION=database make up` (SQLite), `make up STACK=cloud` (Cloud with an Agent) and
-`KODE_STREAM_CLOUD_WORKSPACE_MODE=agentless make up STACK=cloud`. See the
+Other stacks: `KODE_STREAM_STORAGE_OPTION=database make up` (SQLite), `make up STACK=cloud` (Cloud with an Agent),
+`KODE_STREAM_CLOUD_WORKSPACE_MODE=agentless make up STACK=cloud` and `make up STACK=cloud PROFILE=headless` (the
+harness on a server). See the
 [Local](deploy/docker/local/local-mode/README.md) and [Cloud](deploy/docker/local/cloud-mode/README.md) stacks.
 
 ## Install With Homebrew

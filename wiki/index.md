@@ -66,11 +66,11 @@ that matters is the `lastVerified` column below, which is each page's own.
 |------------------------------------------------------------------------------------------|------------------------------------|-----------|------|--------------|-----------------------------------------------------------------------------------------------------------------------------------------------|
 | [API Transport Reference](platform/api-transport-reference.md)                           | `platform-api-transport-reference` | REFERENCE | page | 2026-09-12   | Reference for the single Gin API transport, route ownership, middleware, and migration measurements.                                          |
 | [Application Architecture And Distribution Reference](platform/application-reference.md) | `platform-application-reference`   | REFERENCE | page | 2026-09-12   | Reference for Kode Stream's current domain-service architecture, centralized API transport, embedded frontend, and packaged release boundary. |
-| [Cloud Runtime Reference](platform/cloud-runtime-reference.md)                           | `platform-cloud-runtime-reference` | REFERENCE | page | 2026-11-24   | Reference for Cloud authentication, Agent-backed metadata, Remote Snapshot reads, and delivery boundaries.                                    |
+| [Cloud Runtime Reference](platform/cloud-runtime-reference.md)                           | `platform-cloud-runtime-reference` | REFERENCE | page | 2026-12-03   | Reference for Cloud authentication, Agent-backed metadata, Remote Snapshot reads, and delivery boundaries.                                    |
 | [Documentation Boundary](platform/documentation-audit.md)                                | `platform-documentation-audit`     | REFERENCE | page | never        | Which repository folder owns which kind of documentation, so each fact has one home.                                                          |
-| [Harness Bot Contract](platform/harness-bot-contract.md)                                 | `platform-harness-bot-contract`    | REFERENCE | page | 2026-11-04   | The API chat-bot calls to read and decide harness work, and the signed webhook the harness sends it.                                          |
+| [Harness Bot Contract](platform/harness-bot-contract.md)                                 | `platform-harness-bot-contract`    | REFERENCE | page | 2026-12-03   | The API chat-bot calls to read and decide harness work, and the signed webhook the harness sends it.                                          |
 | [Engineering Harness Reference](platform/harness-reference.md)                           | `platform-harness-reference`       | REFERENCE | page | 2026-11-07   | Reference for the harness's storage, queue, state machines, stages, engine adapters, scope rules, and the board's API.                        |
-| [Engineering Harness](platform/harness.md)                                               | `platform-harness`                 | CONCEPT   | page | 2026-11-07   | The harness finds issues, ranks them, and runs coding CLIs in worktrees from plan to draft pull request, with a person approving each gate.   |
+| [Engineering Harness](platform/harness.md)                                               | `platform-harness`                 | CONCEPT   | page | 2026-12-03   | The harness finds issues, ranks them, and runs coding CLIs in worktrees from plan to draft pull request, with a person approving each gate.   |
 | [Storage Reference](platform/storage-reference.md)                                       | `platform-storage-reference`       | REFERENCE | page | 2026-11-24   | Reference for app-owned storage selection, repository composition, and local manual synchronization.                                          |
 
 ## e2e-testing
@@ -100,7 +100,7 @@ that matters is the `lastVerified` column below, which is each page's own.
 
 ## Coverage
 
-47 pages in 7 groups. 35 carry a verification date; 12 carry `never`.
+46 pages in 7 groups. 34 carry a verification date; 12 carry `never`.
 
 Regenerate with:
 

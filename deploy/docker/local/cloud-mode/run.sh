@@ -14,6 +14,8 @@ COOKIE_SECRET="${KODE_STREAM_COOKIE_SECRET:-local-kode-stream-cookie-secret}"
 ADMIN_USERS="${KODE_STREAM_ADMIN_USERS:-$ADMIN_EMAIL}"
 BIN_PATH="${KODE_STREAM_BIN:-$ROOT_DIR/bin/kode-stream}"
 STORAGE_OPTION="${KODE_STREAM_STORAGE_OPTION:-database}"
+PROFILE="${PROFILE:-}"
+STACK_DIR="$ROOT_DIR/deploy/docker/local/cloud-mode"
 
 log() { printf '[kode-stream-cloud] %s\n' "$*"; }
 die() {
@@ -71,6 +73,28 @@ print(f"{payload}.{signature}")
 PY
 }
 
+# The headless profile hosts the harness sandbox and turns the harness on. No agent starts.
+start_headless() {
+  local sandbox="${KODE_STREAM_HEADLESS_SANDBOX:-$ROOT_DIR/.run/headless-sandbox}"
+  [[ -d "$sandbox/remote.git" ]] || "$ROOT_DIR/scripts/harness-sandbox.sh" init "$sandbox" >/dev/null
+  export KODE_STREAM_HEADLESS_SANDBOX="$sandbox"
+  local compose=(docker compose -f "$COMPOSE_FILE" -f "$STACK_DIR/compose.headless.yaml")
+  log "Starting the headless Cloud stack (sandbox: $sandbox)"
+  "${compose[@]}" up -d --build
+  wait_for_health "$CLOUD_URL"
+  # Inside the network, the server trusts the identity headers OAuth2Proxy would send.
+  local api=("${compose[@]}" run --rm --no-deps -T --entrypoint curl kode-stream -fsS
+    -H "X-Auth-Request-User: $ADMIN_SUBJECT" -H "X-Auth-Request-Email: $ADMIN_EMAIL" -H "Content-Type: application/json")
+  local settings
+  settings="$("${api[@]}" http://kode-stream:4317/api/harness/settings)"
+  settings="$(printf '%s' "$settings" | python3 -c 'import json, sys; s = json.load(sys.stdin); s["enabled"] = True; print(json.dumps(s))')"
+  "${api[@]}" -X PUT --data "$settings" http://kode-stream:4317/api/harness/settings >/dev/null
+  # The first look at the sources happens at once, not at the scout's next interval.
+  "${api[@]}" -X POST --data '{}' http://kode-stream:4317/api/harness/scout/poll >/dev/null
+  log "Ready at $CLOUD_URL. The harness is on and finds the sandbox's tasks."
+  log "Next sandbox task: scripts/harness-sandbox.sh next $sandbox"
+}
+
 for cmd in docker curl go python3; do
   command -v "$cmd" >/dev/null 2>&1 || die 1 "Missing required command: $cmd"
 done
@@ -79,12 +103,20 @@ done
 [[ "$WORKSPACE_MODE" == "agent_backed" || "$WORKSPACE_MODE" == "agentless" ]] ||
   die 2 "KODE_STREAM_CLOUD_WORKSPACE_MODE must be agent_backed or agentless; got $WORKSPACE_MODE."
 
+[[ -z "$PROFILE" || "$PROFILE" == "headless" ]] ||
+  die 2 "PROFILE must be headless or unset; got $PROFILE."
+
 cd "$ROOT_DIR"
 export KODE_STREAM_STORAGE_OPTION="database"
 export KODE_STREAM_STORAGE_DRIVER="${KODE_STREAM_STORAGE_DRIVER:-postgres}"
 export KODE_STREAM_PUBLIC_URL="$CLOUD_URL"
 export KODE_STREAM_COOKIE_SECRET="$COOKIE_SECRET"
 export KODE_STREAM_ADMIN_USERS="$ADMIN_USERS"
+
+if [[ "$PROFILE" == "headless" ]]; then
+  start_headless
+  exit 0
+fi
 
 log "Starting the local Cloud stack ($KODE_STREAM_STORAGE_DRIVER, $WORKSPACE_MODE)"
 docker compose -f "$COMPOSE_FILE" up -d --build

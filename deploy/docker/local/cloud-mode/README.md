@@ -10,6 +10,7 @@ Docker network port.
 |---------------------------|------------------------------------------------------------------|-------------------------------------------------|
 | Agent-Backed (default)    | `make up STACK=cloud`                                            | A foreground Cloud Agent for a local repository |
 | Agentless Remote Snapshot | `KODE_STREAM_CLOUD_WORKSPACE_MODE=agentless make up STACK=cloud` | Nothing. It exits after the health check        |
+| Headless                  | `make up STACK=cloud PROFILE=headless`                           | Nothing. It turns the harness on and exits      |
 
 `make up STACK=cloud` runs `run.sh`, which:
 
@@ -25,6 +26,29 @@ Docker network port.
 No UI registers a Remote Snapshot workspace. Seed the provider and workspace state first. Then check that metadata,
 tree and file reads are commit-pinned, and that write, Git, terminal, AI, runtime and verification actions are
 unavailable.
+
+## Headless Profile
+
+`PROFILE=headless` adds `compose.headless.yaml`. The server then runs the harness on one hosted workspace, the harness
+sandbox:
+
+1. `run.sh` builds the sandbox in `.run/headless-sandbox` with `scripts/harness-sandbox.sh init`, unless it exists.
+2. `headless/workspaces.yaml` declares the sandbox, cloned from `/sandbox/remote.git`, with its tasks folder as the
+   source. Its harness settings are read-only on the board.
+3. `headless/fake-claude` stands in for Claude Code. It writes a plan, adds `greet/goodbye.go`, approves every review
+   and spends nothing.
+4. `run.sh` turns the harness on and polls the tasks folder. The first task runs to the plan approval.
+5. Approve the plan on the board or through the bot. The run builds, passes its tests and waits at Review. Hand off
+   pushes `feature/SANDBOX-<n>-…` to the bare remote.
+
+The bot routes skip OAuth2Proxy and take the bearer token `local-headless-bot-token`:
+
+```bash
+curl -s -H "Authorization: Bearer local-headless-bot-token" http://kode-stream.localhost:4318/api/harness/bot/approvals
+```
+
+`scripts/harness-sandbox.sh next .run/headless-sandbox` adds the next task. `KODE_STREAM_KEYCLOAK_PORT` moves
+Keycloak off port 8081 when another stack holds it. The browser sign-in then fails, and the bot routes still work.
 
 ## Open It
 

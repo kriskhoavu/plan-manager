@@ -1,0 +1,51 @@
+#!/bin/sh
+# A stand-in for Claude Code in the headless stack. It reads the brief on stdin, does the smallest work its role
+# asks for in the sandbox's greet module, and writes the harness report. It calls no model and spends nothing.
+set -eu
+
+if [ "${1:-}" = "--version" ]; then
+	echo "0.0.0 (fake Claude Code)"
+	exit 0
+fi
+
+brief="$(cat)"
+heading="$(printf '%s\n' "$brief" | sed -n 's/^# Brief: //p' | head -n 1)"
+role="${heading% for *}"
+key="${heading##* for }"
+session="fake-$$"
+mkdir -p .harness
+
+case "$role" in
+Plan)
+	mkdir -p "plans/$key"
+	printf '# %s\n\nAdd greet.Goodbye with a table test.\n' "$key" >"plans/$key/README.md"
+	report='{"status":"done","summary":"One phase: add Goodbye.","difficulty":"low","planPath":"plans/'"$key"'","subtasks":["Add Goodbye and its test"]}'
+	;;
+"Plan review" | "Code review")
+	report='{"status":"done","summary":"The change does what the task asks.","verdict":"approve"}'
+	;;
+Build | "Test fix")
+	cat >greet/goodbye.go <<'EOF'
+package greet
+
+import "strings"
+
+// Goodbye says goodbye to name, or to a friend when name is blank.
+func Goodbye(name string) string {
+	if strings.TrimSpace(name) == "" {
+		name = "friend"
+	}
+	return "Goodbye, " + name + "!"
+}
+EOF
+	report='{"status":"done","summary":"Added Goodbye.","filesChanged":["greet/goodbye.go"]}'
+	;;
+*)
+	report='{"status":"failed","summary":"The fake engine does not know this brief."}'
+	;;
+esac
+
+printf '%s\n' "$report" >.harness/report.json
+printf '{"type":"system","subtype":"init","session_id":"%s","model":"fake"}\n' "$session"
+printf '{"type":"assistant","message":{"content":[{"type":"text","text":"%s for %s"}]},"session_id":"%s"}\n' "$role" "$key" "$session"
+printf '{"type":"result","subtype":"success","is_error":false,"duration_ms":10,"num_turns":1,"result":"Done.","session_id":"%s","total_cost_usd":0.01}\n' "$session"

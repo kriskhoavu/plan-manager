@@ -23,7 +23,7 @@ H1 headless profile ──▶ H2 hosted workspaces ──▶ H3 harness in Cloud
 | H3    | Harness in Cloud        | Full     | Done    | `make verify`, `make test-postgres` |
 | H4    | Engine credentials      | Backend  | Done    | `make verify`                       |
 | H5    | Bot creates tasks       | Backend  | Done    | `make verify`                       |
-| H6    | Stack, wiki and docs    | Docs     | Planned | `make verify`, a headless stack run |
+| H6    | Stack, wiki and docs    | Docs     | Done    | `make verify`, a headless stack run |
 
 ## Terminology Lock
 
@@ -108,16 +108,16 @@ H1 headless profile ──▶ H2 hosted workspaces ──▶ H3 harness in Cloud
 
 ### Deliverables
 
-- [ ] `deploy/docker/local/cloud-mode/`: a `headless` variant (`make up STACK=cloud PROFILE=headless`) with Postgres,
+- [x] `deploy/docker/local/cloud-mode/`: a `headless` variant (`make up STACK=cloud PROFILE=headless`) with Postgres,
       oauth2-proxy, a workspaces file pointing at the harness sandbox's bare remote, and a fake engine. A run reaches
       Review.
-- [ ] `deploy/` README: the image a deployment builds (Kode Stream, the CLIs, the workspaces' toolchains), the
+- [x] `deploy/` README: the image a deployment builds (Kode Stream, the CLIs, the workspaces' toolchains), the
       environment names, and rotating an engine credential.
-- [ ] Wiki: `harness.md` (where the harness runs, Review without a session), `harness-bot-contract.md` (the new route
+- [x] Wiki: `harness.md` (where the harness runs, Review without a session), `harness-bot-contract.md` (the new route
       and `engine.unavailable`), `cloud-runtime-reference.md` (the profile and its capabilities); regenerate
       `wiki/index.md` and lint.
-- [ ] `AGENTS.md`: the harness runs in Local mode and in the Cloud `headless` profile.
-- [ ] Mark the plan done.
+- [x] `AGENTS.md`: the harness runs in Local mode and in the Cloud `headless` profile.
+- [x] Mark the plan done.
 
 ## Stop Points
 
