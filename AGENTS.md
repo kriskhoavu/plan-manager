@@ -52,7 +52,7 @@ making implementation changes.
   [documentation boundary](wiki/platform/documentation-audit.md) says which folder owns which fact.
 - `deploy/` holds operator procedures beside the assets they drive — see [deploy/README.md](deploy/README.md).
 - `AGENTS.md` is operating context for agents, not a copy of plans.
-- Ticket-specific work lives in `plans/platform/PM-<NNN>/`.
+- Ticket-specific work lives in `plans/platform/KS-<NNN>/`. Earlier tickets keep `plans/platform/PM-<NNN>/`.
 
 ## Verification
 
