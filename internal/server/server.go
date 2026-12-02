@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"syscall"
@@ -48,6 +49,7 @@ import (
 	"kode-stream/internal/system"
 	"kode-stream/internal/verification"
 	"kode-stream/internal/workspace"
+	"kode-stream/internal/workspace/hosted"
 	"kode-stream/internal/workspace/scanner"
 )
 
@@ -134,6 +136,10 @@ func NewServer(port int) (*Server, error) {
 		Harness:             harnessService,
 	})
 
+	if err := declareHostedWorkspaces(context.Background(), runtimeConfig, paths, state, harnessService); err != nil {
+		return nil, err
+	}
+
 	// Harness settings move to each workspace before any run reads them.
 	harnessService.MoveProcedureFiles(context.Background())
 	harnessService.OwnWorkspaceModels(context.Background())
@@ -183,6 +189,37 @@ func newHarnessService(w harnessWiring) *harness.Service {
 		},
 		Config: harnessConfig,
 	})
+}
+
+// A headless server clones the workspaces its file declares. One that fails is reported unready, and the rest start.
+func declareHostedWorkspaces(ctx context.Context, runtimeConfig system.RuntimeConfig, paths system.Paths, state *storage.AppOwnedState, harnessService *harness.Service) error {
+	path := strings.TrimSpace(os.Getenv(hosted.EnvWorkspacesFile))
+	if path == "" {
+		return nil
+	}
+	if runtimeConfig.Profile != models.CloudProfileHeadless {
+		return fmt.Errorf("%s requires %s=%s", hosted.EnvWorkspacesFile, system.EnvCloudProfile, models.CloudProfileHeadless)
+	}
+	file, err := hosted.Load(path)
+	if err != nil {
+		return err
+	}
+	registry, ok := state.Workspaces.(hosted.Registry)
+	if !ok {
+		return fmt.Errorf("%s needs a workspace registry that accepts declared workspaces", hosted.EnvWorkspacesFile)
+	}
+	results := hosted.Syncer{Root: filepath.Join(paths.Dir, "hosted"), Registry: registry, Getenv: os.Getenv}.Sync(ctx, file)
+	declared := make([]harness.DeclaredWorkspace, 0, len(results))
+	for _, result := range results {
+		if !result.Ready {
+			log.Printf("hosted workspace %s is not ready: %s", result.Workspace.ID, result.Error)
+		}
+		declared = append(declared, harness.DeclaredWorkspace{WorkspaceID: result.Workspace.ID, Harness: result.Workspace.Harness, Parts: result.Workspace.Parts(), Ready: result.Ready, Error: result.Error})
+	}
+	if err := harnessService.Declare(ctx, declared); err != nil {
+		log.Printf("harness: applying the declared workspace settings: %v", err)
+	}
+	return nil
 }
 
 func harnessTranscripts(path string, limit int) ([]domain.TranscriptTurn, error) {

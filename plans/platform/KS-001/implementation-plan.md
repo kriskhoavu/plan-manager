@@ -19,7 +19,7 @@ H1 headless profile ──▶ H2 hosted workspaces ──▶ H3 harness in Cloud
 | Phase | Name                    | Track    | Status  | Verification                        |
 |-------|-------------------------|----------|---------|-------------------------------------|
 | H1    | Headless profile        | Backend  | Done    | `make verify`                       |
-| H2    | Hosted workspaces       | Backend  | Planned | `make verify`, `make test-postgres` |
+| H2    | Hosted workspaces       | Backend  | Done    | `make verify`, `make test-postgres` |
 | H3    | Harness in Cloud        | Full     | Planned | `make verify`, `make test-postgres` |
 | H4    | Engine credentials      | Backend  | Planned | `make verify`                       |
 | H5    | Bot creates tasks       | Backend  | Planned | `make verify`                       |
@@ -51,16 +51,16 @@ H1 headless profile ──▶ H2 hosted workspaces ──▶ H3 harness in Cloud
 
 ### Deliverables
 
-- [ ] Access mode `hosted` beside `agent_backed` and `remote_snapshot`, with its adapter behind
+- [x] Access mode `hosted` beside `agent_backed` and `remote_snapshot`, with its adapter behind
       `workspaceAccessAdapter`. No feature code branches on the mode.
-- [ ] `KODE_STREAM_WORKSPACES_FILE` (YAML): id, name, remote URL, default branch, verification commands, harness
+- [x] `KODE_STREAM_WORKSPACES_FILE` (YAML): id, name, remote URL, default branch, verification commands, harness
       sources, and per role engine, model, turn limit, skill and track. Unknown keys fail start.
-- [ ] At start: clone each workspace into the data directory, or fetch it if present. Git authenticates with the
+- [x] At start: clone each workspace into the data directory, or fetch it if present. Git authenticates with the
       provider token the server already reads for pull requests. A workspace that fails to clone is reported unready;
       the others start.
-- [ ] Declared settings are applied on every start and read-only on the board (`PUT /harness/settings` refuses a
+- [x] Declared settings are applied on every start and read-only on the board (`PUT /harness/settings` refuses a
       declared field with 409, naming it).
-- [ ] Tests: file parsing (valid, unknown key, duplicate id); clone then fetch against a local bare remote; a declared
+- [x] Tests: file parsing (valid, unknown key, duplicate id); clone then fetch against a local bare remote; a declared
       field refused on `PUT`.
 
 ## Phase H3 — Harness in Cloud

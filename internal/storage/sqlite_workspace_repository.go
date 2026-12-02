@@ -90,6 +90,30 @@ func (r *SQLiteWorkspaceRepository) Create(input models.WorkspaceInput) (models.
 	return workspace, r.upsert(workspace)
 }
 
+// Declare writes a workspace under its own id, as a workspaces file declares it. A known one keeps its history.
+func (r *SQLiteWorkspaceRepository) Declare(workspace models.WorkspaceConfig) (models.WorkspaceConfig, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	existing, err := r.List()
+	if err != nil {
+		return models.WorkspaceConfig{}, err
+	}
+	for _, candidate := range existing {
+		if candidate.ID == workspace.ID {
+			workspace.CreatedAt = candidate.CreatedAt
+			workspace.LastScannedAt = candidate.LastScannedAt
+			workspace.LastSelectedBranch = candidate.LastSelectedBranch
+			workspace.Runtime = candidate.Runtime
+		} else if sameWorkspacePath(candidate.Path, workspace.Path) {
+			return models.WorkspaceConfig{}, fmt.Errorf("workspace %s already uses %s", candidate.ID, workspace.Path)
+		}
+	}
+	if err := r.upsert(workspace); err != nil {
+		return models.WorkspaceConfig{}, err
+	}
+	return normalizeWorkspaceForSQL(workspace), nil
+}
+
 func (r *SQLiteWorkspaceRepository) Validate(input models.WorkspaceInput) (models.WorkspaceConfig, error) {
 	return r.validator.Validate(input)
 }

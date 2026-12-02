@@ -103,6 +103,8 @@ type Service struct {
 	workCtx        context.Context
 	workCancel     context.CancelFunc
 	detections     []EngineStatus
+	declared       map[string]declaredState
+	hosted         []WorkspaceHealth
 	detectedAt     time.Time
 	dispatchCursor int
 }
@@ -211,6 +213,15 @@ func (s *Service) SaveSettings(ctx context.Context, settings domain.Settings, ex
 	if err := s.checkEngines(normalized.ModelPolicy); err != nil {
 		return domain.Settings{}, err
 	}
+	if len(s.declaredParts()) > 0 {
+		current, err := s.repository.LoadSettings(ctx)
+		if err != nil {
+			return domain.Settings{}, err
+		}
+		if err := s.checkDeclared(current, normalized); err != nil {
+			return domain.Settings{}, err
+		}
+	}
 	for _, workspace := range normalized.Workspaces {
 		if err := s.checkEngines(normalized.For(workspace.WorkspaceID).ModelPolicy); err != nil {
 			return domain.Settings{}, domain.Invalid("workspace %s: %v", workspace.WorkspaceID, err)
@@ -279,6 +290,11 @@ func IsConflict(err error) bool       { return errors.Is(err, domain.ErrStateMov
 func IsAlreadyDecided(err error) bool { return errors.Is(err, domain.ErrAlreadyDecided) }
 func IsUnsupported(err error) bool    { return errors.Is(err, domain.ErrUnsupported) }
 func IsUnavailable(err error) bool    { return errors.Is(err, domain.ErrUnavailable) }
+func IsDeclared(err error) bool {
+	var declared DeclaredError
+	return errors.As(err, &declared)
+}
+
 func IsInvalid(err error) bool {
 	var invalid domain.InvalidError
 	var illegal domain.IllegalTransitionError

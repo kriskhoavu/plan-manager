@@ -84,7 +84,25 @@ func (a *cloudController) workspaceAccessAdapter(workspace models.WorkspaceConfi
 		return agentAccessAdapter{agents: a.agents, profile: a.runtimeConfig.Profile}, http.StatusOK, ""
 	case models.WorkspaceAccessModeRemoteSnapshot:
 		return remoteSnapshotAdapter{providers: a.providers}, http.StatusOK, ""
+	case models.WorkspaceAccessModeHosted:
+		return hostedAccessAdapter{profile: a.runtimeConfig.Profile}, http.StatusOK, ""
 	default:
 		return nil, http.StatusBadRequest, "unsupported workspace access mode"
 	}
+}
+
+// A hosted workspace is a checkout the server owns. The harness works in it, and nobody sends it commands.
+type hostedAccessAdapter struct {
+	profile models.CloudProfile
+}
+
+func (a hostedAccessAdapter) Command(session cloudSession, _ models.WorkspaceConfig, input cloudCommandInput) (models.CommandResult, int, string) {
+	capability := input.Capability
+	if capability == "" {
+		capability = capabilityForCommandType(input.Type)
+	}
+	if !roleCapabilities(a.profile, session.User.Role)[capability] {
+		return models.CommandResult{}, http.StatusForbidden, "role cannot run this command"
+	}
+	return models.CommandResult{}, http.StatusConflict, "a hosted workspace takes no commands; the harness works in it"
 }

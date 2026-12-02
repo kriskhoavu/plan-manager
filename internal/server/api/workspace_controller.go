@@ -81,7 +81,8 @@ func (a *workspaceController) workspaceHealth(w http.ResponseWriter, r *http.Req
 }
 
 func (a *workspaceController) listWorkspaces(w http.ResponseWriter, r *http.Request) {
-	if a.runtimeConfig.Mode == models.RuntimeModeCloud {
+	// A headless server shows the workspaces it hosts to everyone. Nobody registers one there.
+	if a.runtimeConfig.Mode == models.RuntimeModeCloud && a.runtimeConfig.Profile != models.CloudProfileHeadless {
 		session, ok := cloudSessionFromContext(r.Context())
 		if !ok {
 			writeError(w, http.StatusUnauthorized, "Cloud session is required")

@@ -30,6 +30,8 @@ func writeHarnessError(w http.ResponseWriter, err error) {
 	switch {
 	case errors.As(err, &illegal), harness.IsConflict(err):
 		writeJSON(w, http.StatusConflict, map[string]string{"error": err.Error(), "code": "conflict", "recoveryHint": "Reload to see the latest state, then try again."})
+	case harness.IsDeclared(err):
+		writeJSON(w, http.StatusConflict, map[string]string{"error": err.Error(), "code": "declared", "recoveryHint": "Change the workspaces file and restart Kode Stream."})
 	case harness.IsAlreadyDecided(err):
 		writeJSON(w, http.StatusConflict, map[string]string{"error": err.Error(), "code": "already_decided"})
 	case harness.IsInvalid(err):

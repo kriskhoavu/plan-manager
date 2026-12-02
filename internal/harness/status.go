@@ -51,10 +51,12 @@ type Status struct {
 	Engines          []EngineStatus `json:"engines"`
 	Roles            []RoleHealth   `json:"roles"`
 	Sources          []SourceHealth `json:"sources"`
-	Counts           StatusCounts   `json:"counts"`
-	CostTodayUSD     float64        `json:"costTodayUsd"`
-	LastEventSeq     int64          `json:"lastEventSeq"`
-	Hint             string         `json:"hint,omitempty"`
+	// Workspaces lists the hosted workspaces a workspaces file declares, and whether each is ready.
+	Workspaces   []WorkspaceHealth `json:"workspaces,omitempty"`
+	Counts       StatusCounts      `json:"counts"`
+	CostTodayUSD float64           `json:"costTodayUsd"`
+	LastEventSeq int64             `json:"lastEventSeq"`
+	Hint         string            `json:"hint,omitempty"`
 }
 
 const StorageHint = "Switch Storage to SQLite in Settings and restart Kode Stream."
@@ -72,6 +74,7 @@ func (s *Service) Status(ctx context.Context) (Status, error) {
 		return status, nil
 	}
 	status.StorageSupported = true
+	status.Workspaces = s.hostedHealth()
 	settings, err := s.repository.LoadSettings(ctx)
 	if err != nil {
 		return status, err

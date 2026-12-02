@@ -26,8 +26,7 @@ CI (`.github/workflows/release.yml`) runs the same checks except the race pass.
 running Postgres:
 
 ```bash
-KODE_STREAM_DATABASE_URL='postgres://kode_stream:kode_stream@127.0.0.1:5432/kode_stream?sslmode=disable' \
-  go test ./internal/storage/... ./internal/server/...
+KODE_STREAM_DATABASE_URL='postgres://kode_stream:kode_stream@127.0.0.1:5432/kode_stream?sslmode=disable' make test-postgres
 ```
 
 ## Run It

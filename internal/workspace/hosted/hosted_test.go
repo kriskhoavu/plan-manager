@@ -1,0 +1,164 @@
+package hosted
+
+import (
+	"context"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"kode-stream/internal/common/models"
+	appgit "kode-stream/internal/git"
+	"kode-stream/internal/workspace/registry"
+)
+
+const validFile = `version: 1
+workspaces:
+  - id: sandbox
+    name: Sandbox
+    remoteUrl: https://git.example.com/team/sandbox.git
+    defaultBranch: main
+    harness:
+      tests: [make verify]
+      sources:
+        - {kind: local, enabled: true, query: tasks}
+      models:
+        planner: {engine: claudecode, model: sonnet, maxTurns: 30}
+      procedure:
+        planner: {skill: feature-planning, track: Backend}
+  - id: second
+    remoteUrl: /srv/git/second.git
+`
+
+func TestParseReadsWorkspacesAndTheirDeclaredParts(t *testing.T) {
+	file, err := Parse([]byte(validFile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(file.Workspaces) != 2 {
+		t.Fatalf("workspaces = %#v", file.Workspaces)
+	}
+	sandbox, second := file.Workspaces[0], file.Workspaces[1]
+	if sandbox.Name != "Sandbox" || sandbox.DefaultBranch != "main" || strings.Join(sandbox.Parts(), ",") != "tests,models,procedure,sources" {
+		t.Fatalf("sandbox = %#v parts = %v", sandbox, sandbox.Parts())
+	}
+	if second.Name != "second" || second.DefaultBranch != "main" || len(second.Parts()) != 0 || second.Folders[0].Path != "plans" {
+		t.Fatalf("second = %#v", second)
+	}
+}
+
+func TestParseRefusesWhatTheFileMayNotHold(t *testing.T) {
+	cases := map[string]string{
+		"unknown key":         "version: 1\nworkspaces:\n  - id: a\n    remoteUrl: /r.git\n    token: x\n",
+		"unknown harness key": "version: 1\nworkspaces:\n  - id: a\n    remoteUrl: /r.git\n    harness: {shell: true}\n",
+		"duplicate id":        "version: 1\nworkspaces:\n  - id: a\n    remoteUrl: /r.git\n  - id: a\n    remoteUrl: /s.git\n",
+		"token in url":        "version: 1\nworkspaces:\n  - id: a\n    remoteUrl: https://bot:secret@git.example.com/r.git\n",
+		"bad id":              "version: 1\nworkspaces:\n  - id: A b\n    remoteUrl: /r.git\n",
+		"no remote":           "version: 1\nworkspaces:\n  - id: a\n",
+		"wrong version":       "version: 2\nworkspaces: []\n",
+		"unknown engine":      "version: 1\nworkspaces:\n  - id: a\n    remoteUrl: /r.git\n    harness:\n      models: {planner: {engine: shell}}\n",
+	}
+	for name, data := range cases {
+		if _, err := Parse([]byte(data)); err == nil {
+			t.Errorf("%s: parsed, want an error", name)
+		}
+	}
+}
+
+func TestSyncClonesThenFetchesAndRegistersUnderTheDeclaredID(t *testing.T) {
+	ctx := context.Background()
+	remote, seed := bareRemote(t)
+	root := t.TempDir()
+	reg := registry.New(filepath.Join(t.TempDir(), "workspaces.yaml"), appgit.New())
+	syncer := Syncer{Root: root, Registry: reg}
+	file := File{Version: 1, Workspaces: []Workspace{{ID: "sandbox", Name: "Sandbox", RemoteURL: remote, DefaultBranch: "main"}, {ID: "missing", Name: "Missing", RemoteURL: filepath.Join(t.TempDir(), "none.git"), DefaultBranch: "main"}}}
+	for i := range file.Workspaces {
+		if err := file.Workspaces[i].normalize(); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	results := syncer.Sync(ctx, file)
+	if !results[0].Ready || results[0].Config.ID != "sandbox" || results[0].Config.AccessMode != models.WorkspaceAccessModeHosted {
+		t.Fatalf("first result = %#v", results[0])
+	}
+	if results[1].Ready || !strings.Contains(results[1].Error, "clone") {
+		t.Fatalf("a workspace that cannot clone must be unready: %#v", results[1])
+	}
+	checkout := filepath.Join(root, "sandbox")
+	if _, err := os.Stat(filepath.Join(checkout, "plans", "README.md")); err != nil {
+		t.Fatalf("checkout lacks the default branch: %v", err)
+	}
+
+	commit(t, seed, "plans/next.md", "next")
+	run(t, seed, "git", "push", "-q", "origin", "main")
+	results = syncer.Sync(ctx, file)
+	if !results[0].Ready {
+		t.Fatalf("second sync = %#v", results[0])
+	}
+	if _, err := os.Stat(filepath.Join(checkout, "plans", "next.md")); err != nil {
+		t.Fatalf("a fetch did not move the checkout to the remote's tip: %v", err)
+	}
+	stored, found, err := reg.Get("sandbox")
+	if err != nil || !found || stored.Path == "" || stored.AccessMode != models.WorkspaceAccessModeHosted || stored.RemoteURL != remote {
+		t.Fatalf("registered = %#v found=%v err=%v", stored, found, err)
+	}
+	all, _ := reg.List()
+	if len(all) != 1 {
+		t.Fatalf("a second sync must not register the workspace twice: %#v", all)
+	}
+}
+
+func TestHTTPSRemotesUseTheProviderTokenThroughAHelper(t *testing.T) {
+	github := Syncer{}.credential(Workspace{RemoteURL: "https://github.com/team/repo.git"})
+	if github.env != "GITHUB_TOKEN" || github.user != "x-access-token" {
+		t.Fatalf("github = %#v", github)
+	}
+	if !strings.Contains(github.helper(), `"$GITHUB_TOKEN"`) {
+		t.Fatalf("the helper must expand the variable, not hold a value: %s", github.helper())
+	}
+	bitbucket := Syncer{}.credential(Workspace{RemoteURL: "https://git.example.com/scm/team/repo.git", Harness: nil})
+	if bitbucket.env != "" {
+		t.Fatalf("an unknown host gets no credential: %#v", bitbucket)
+	}
+	ssh := Syncer{}.credential(Workspace{RemoteURL: "git@github.com:team/repo.git"})
+	if ssh.env != "" {
+		t.Fatalf("an SSH remote gets no helper: %#v", ssh)
+	}
+}
+
+func bareRemote(t *testing.T) (string, string) {
+	t.Helper()
+	dir := t.TempDir()
+	remote := filepath.Join(dir, "remote.git")
+	run(t, dir, "git", "init", "-q", "--bare", "-b", "main", remote)
+	seed := filepath.Join(dir, "seed")
+	run(t, dir, "git", "clone", "-q", remote, seed)
+	run(t, seed, "git", "checkout", "-q", "-b", "main")
+	commit(t, seed, "plans/README.md", "plans")
+	run(t, seed, "git", "push", "-q", "origin", "main")
+	return remote, seed
+}
+
+func commit(t *testing.T, dir, path, content string) {
+	t.Helper()
+	full := filepath.Join(dir, path)
+	if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(full, []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	run(t, dir, "git", "add", path)
+	run(t, dir, "git", "-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "-q", "-m", "add "+path)
+}
+
+func run(t *testing.T, dir string, name string, args ...string) {
+	t.Helper()
+	cmd := exec.Command(name, args...)
+	cmd.Dir = dir
+	if output, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("%s %v: %v\n%s", name, args, err, output)
+	}
+}

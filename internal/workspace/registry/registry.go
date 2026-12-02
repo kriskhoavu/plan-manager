@@ -232,6 +232,37 @@ func (r *Registry) Update(id string, input models.WorkspaceInput) (models.Worksp
 	return models.WorkspaceConfig{}, fmt.Errorf("workspace not found")
 }
 
+// Declare writes a workspace under its own id, as a workspaces file declares it. A known one keeps its history.
+func (r *Registry) Declare(workspace models.WorkspaceConfig) (models.WorkspaceConfig, error) {
+	if err := r.load(); err != nil {
+		return models.WorkspaceConfig{}, err
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	next := append([]models.WorkspaceConfig(nil), r.records...)
+	index := -1
+	for i, existing := range next {
+		if existing.ID == workspace.ID {
+			index = i
+			workspace.CreatedAt = existing.CreatedAt
+			workspace.LastScannedAt = existing.LastScannedAt
+			workspace.LastSelectedBranch = existing.LastSelectedBranch
+			workspace.Runtime = existing.Runtime
+		} else if samePath(existing.Path, workspace.Path) {
+			return models.WorkspaceConfig{}, fmt.Errorf("workspace %s already uses %s", existing.ID, workspace.Path)
+		}
+	}
+	if index < 0 {
+		next = append(next, workspace)
+	} else {
+		next[index] = workspace
+	}
+	if err := r.commitLocked(next); err != nil {
+		return models.WorkspaceConfig{}, err
+	}
+	return normalizeWorkspace(workspace), nil
+}
+
 func (r *Registry) Delete(id string) error {
 	if err := r.load(); err != nil {
 		return err

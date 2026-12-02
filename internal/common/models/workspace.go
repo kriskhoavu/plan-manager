@@ -145,6 +145,8 @@ type WorkspaceAccessMode string
 const (
 	WorkspaceAccessModeAgentBacked    WorkspaceAccessMode = "agent_backed"
 	WorkspaceAccessModeRemoteSnapshot WorkspaceAccessMode = "remote_snapshot"
+	// A hosted workspace is declared in a file and cloned by a headless server into its data directory.
+	WorkspaceAccessModeHosted WorkspaceAccessMode = "hosted"
 )
 
 type RuntimeMode string

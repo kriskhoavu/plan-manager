@@ -1,0 +1,191 @@
+package hosted
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
+	"net/url"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"kode-stream/internal/common/models"
+	"kode-stream/internal/harness/domain"
+)
+
+// Registry is the workspace registry a declared workspace is written to under its own id.
+type Registry interface {
+	Validate(models.WorkspaceInput) (models.WorkspaceConfig, error)
+	Declare(models.WorkspaceConfig) (models.WorkspaceConfig, error)
+}
+
+type Result struct {
+	Workspace Workspace
+	Config    models.WorkspaceConfig
+	Ready     bool
+	Error     string
+}
+
+type Syncer struct {
+	// Root holds one checkout per workspace, named by its id.
+	Root     string
+	Registry Registry
+	Getenv   func(string) string
+	Timeout  time.Duration
+}
+
+// Sync clones each workspace or fetches it, then registers it. A workspace that fails is reported, and the rest go on.
+func (s Syncer) Sync(ctx context.Context, file File) []Result {
+	results := make([]Result, 0, len(file.Workspaces))
+	for _, workspace := range file.Workspaces {
+		result := Result{Workspace: workspace}
+		config, err := s.syncOne(ctx, workspace)
+		if err != nil {
+			result.Error = err.Error()
+		} else {
+			result.Config, result.Ready = config, true
+		}
+		results = append(results, result)
+	}
+	return results
+}
+
+func (s Syncer) syncOne(ctx context.Context, workspace Workspace) (models.WorkspaceConfig, error) {
+	if s.Root == "" || s.Registry == nil {
+		return models.WorkspaceConfig{}, errors.New("hosted workspaces need a data directory and a workspace registry")
+	}
+	dir := filepath.Join(s.Root, workspace.ID)
+	credential := s.credential(workspace)
+	if _, err := os.Stat(filepath.Join(dir, ".git")); errors.Is(err, os.ErrNotExist) {
+		if err := os.MkdirAll(s.Root, 0o755); err != nil {
+			return models.WorkspaceConfig{}, err
+		}
+		_ = os.RemoveAll(dir)
+		if err := s.git(ctx, s.Root, credential.flags(), "clone", "--no-checkout", "--", workspace.RemoteURL, workspace.ID); err != nil {
+			return models.WorkspaceConfig{}, fmt.Errorf("clone: %w", err)
+		}
+	} else if err != nil {
+		return models.WorkspaceConfig{}, err
+	} else {
+		if err := s.git(ctx, dir, nil, "remote", "set-url", "origin", workspace.RemoteURL); err != nil {
+			return models.WorkspaceConfig{}, err
+		}
+	}
+	// The harness fetches and pushes from worktrees of this checkout, so the helper lives in its config.
+	if err := credential.configure(ctx, s, dir); err != nil {
+		return models.WorkspaceConfig{}, err
+	}
+	if err := s.git(ctx, dir, nil, "fetch", "--prune", "origin"); err != nil {
+		return models.WorkspaceConfig{}, fmt.Errorf("fetch: %w", err)
+	}
+	if err := s.git(ctx, dir, nil, "checkout", "--force", "-B", workspace.DefaultBranch, "origin/"+workspace.DefaultBranch); err != nil {
+		return models.WorkspaceConfig{}, fmt.Errorf("check out %s: %w", workspace.DefaultBranch, err)
+	}
+	config, err := s.Registry.Validate(models.WorkspaceInput{
+		Name:             workspace.Name,
+		Path:             dir,
+		AccessMode:       models.WorkspaceAccessModeHosted,
+		BaselineBranch:   workspace.DefaultBranch,
+		Sources:          workspace.Folders,
+		RegistrationMode: models.WorkspaceRegistrationModeRemoteClone,
+		RemoteURL:        workspace.RemoteURL,
+	})
+	if err != nil {
+		return models.WorkspaceConfig{}, err
+	}
+	config.ID = workspace.ID
+	config.AccessMode = models.WorkspaceAccessModeHosted
+	return s.Registry.Declare(config)
+}
+
+func (s Syncer) git(ctx context.Context, dir string, flags []string, args ...string) error {
+	timeout := s.Timeout
+	if timeout <= 0 {
+		timeout = 10 * time.Minute
+	}
+	ctx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "git", append(append([]string{}, flags...), args...)...)
+	cmd.Dir = dir
+	cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0")
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	if err := cmd.Run(); err != nil {
+		message := strings.TrimSpace(stderr.String())
+		if len(message) > 400 {
+			message = message[len(message)-400:]
+		}
+		if message == "" {
+			message = err.Error()
+		}
+		return errors.New(message)
+	}
+	return nil
+}
+
+// credential names the user and the environment variable an HTTPS remote authenticates with. It never holds the token.
+type credential struct {
+	user string
+	env  string
+}
+
+func (s Syncer) credential(workspace Workspace) credential {
+	parsed, err := url.Parse(workspace.RemoteURL)
+	if err != nil || (parsed.Scheme != "https" && parsed.Scheme != "http") {
+		return credential{}
+	}
+	host := strings.ToLower(parsed.Hostname())
+	github, bitbucket := "", ""
+	hasBitbucket := false
+	if workspace.Harness != nil {
+		for _, source := range workspace.Harness.Sources {
+			switch domain.SourceKind(source.Kind) {
+			case domain.SourceGitHub:
+				github = source.TokenEnvVar
+			case domain.SourceBitbucket:
+				bitbucket, hasBitbucket = source.TokenEnvVar, true
+			}
+		}
+	}
+	// The pull-request adapters read these same variables.
+	switch {
+	case strings.Contains(host, "github"):
+		return credential{user: "x-access-token", env: orDefault(github, "GITHUB_TOKEN")}
+	case hasBitbucket || strings.Contains(host, "bitbucket"):
+		return credential{user: "x-token-auth", env: orDefault(bitbucket, "BITBUCKET_TOKEN")}
+	}
+	return credential{}
+}
+
+func orDefault(value, fallback string) string {
+	if strings.TrimSpace(value) == "" {
+		return fallback
+	}
+	return value
+}
+
+// The helper expands the variable when Git runs it, so the token is never written to disk or argv.
+func (c credential) helper() string {
+	return fmt.Sprintf(`!f() { test "$1" = get || exit 0; echo username=%s; printf 'password=%%s\n' "$%s"; }; f`, c.user, c.env)
+}
+
+func (c credential) flags() []string {
+	if c.env == "" {
+		return nil
+	}
+	return []string{"-c", "credential.helper=", "-c", "credential.helper=" + c.helper()}
+}
+
+func (c credential) configure(ctx context.Context, s Syncer, dir string) error {
+	_ = s.git(ctx, dir, nil, "config", "--unset-all", "credential.helper")
+	if c.env == "" {
+		return nil
+	}
+	if err := s.git(ctx, dir, nil, "config", "--add", "credential.helper", ""); err != nil {
+		return err
+	}
+	return s.git(ctx, dir, nil, "config", "--add", "credential.helper", c.helper())
+}

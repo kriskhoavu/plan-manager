@@ -532,6 +532,38 @@ func TestSQLiteItemRepositoryDefaultsMissingUpdatedAt(t *testing.T) {
 	}
 }
 
+func TestSQLiteWorkspaceRepositoryDeclaresUnderTheGivenID(t *testing.T) {
+	state, err := OpenAppOwnedState(testPaths(t.TempDir()), system.RuntimeConfig{Mode: models.RuntimeModeLocal}, nil, databaseEnv)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer state.SQLStore.Close()
+	exerciseDeclaredWorkspaces(t, state.Workspaces.(*SQLiteWorkspaceRepository))
+}
+
+func exerciseDeclaredWorkspaces(t *testing.T, repository *SQLiteWorkspaceRepository) {
+	t.Helper()
+	created := time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
+	first := models.WorkspaceConfig{ID: "hosted-a", Name: "Hosted", Path: "/data/hosted/hosted-a", AccessMode: models.WorkspaceAccessModeHosted, BaselineBranch: "main", RegistrationMode: models.WorkspaceRegistrationModeRemoteClone, RemoteURL: "/srv/a.git", Sources: models.SourceList("plans"), CreatedAt: created}
+	if _, err := repository.Declare(first); err != nil {
+		t.Fatal(err)
+	}
+	renamed := first
+	renamed.Name, renamed.CreatedAt = "Renamed", time.Now().UTC()
+	if _, err := repository.Declare(renamed); err != nil {
+		t.Fatal(err)
+	}
+	stored, found, err := repository.Get("hosted-a")
+	if err != nil || !found || stored.Name != "Renamed" || !stored.CreatedAt.Equal(created) || stored.AccessMode != models.WorkspaceAccessModeHosted {
+		t.Fatalf("declared = %#v found=%v err=%v", stored, found, err)
+	}
+	clash := first
+	clash.ID = "hosted-b"
+	if _, err := repository.Declare(clash); err == nil {
+		t.Fatal("a second id on the same checkout was accepted")
+	}
+}
+
 func TestOpenAppOwnedStatePostgresIntegration(t *testing.T) {
 	databaseURL := os.Getenv(EnvDatabaseURL)
 	if databaseURL == "" {
@@ -570,6 +602,7 @@ func TestOpenAppOwnedStatePostgresIntegration(t *testing.T) {
 		t.Fatalf("health = %#v", health)
 	}
 	runSQLAppOwnedRepositoryContract(t, state, "postgres-shared")
+	exerciseDeclaredWorkspaces(t, state.Workspaces.(*SQLiteWorkspaceRepository))
 	workspace := models.WorkspaceConfig{ID: "workspace-contract", Name: "Contract", Path: ".../contract", BaselineBranch: "main", RegistrationMode: models.WorkspaceRegistrationModeExisting, Sources: models.SourceList("plans"), ClonePathManaged: true, CreatedAt: time.Now().UTC()}
 	if err := state.Workspaces.(*SQLiteWorkspaceRepository).upsert(workspace); err != nil {
 		t.Fatal(err)

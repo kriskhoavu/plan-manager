@@ -45,6 +45,12 @@ func (s *Service) ImportWorkspaceFile(ctx context.Context, workspaceID string, f
 		return err
 	}
 	settings := s.settingsNow(ctx)
+	applyFileParts(&settings, workspaceID, file, parts)
+	_, err := s.SaveSettings(ctx, settings, settings.Revision, actor)
+	return err
+}
+
+func applyFileParts(settings *domain.Settings, workspaceID string, file settingsfile.Harness, parts []string) {
 	index := -1
 	for i := range settings.Workspaces {
 		if settings.Workspaces[i].WorkspaceID == workspaceID {
@@ -94,8 +100,6 @@ func (s *Service) ImportWorkspaceFile(ctx context.Context, workspaceID string, f
 			}
 		}
 	}
-	_, err := s.SaveSettings(ctx, settings, settings.Revision, actor)
-	return err
 }
 
 func (s *Service) MoveProcedureFiles(ctx context.Context) {
