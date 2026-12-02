@@ -22,7 +22,7 @@ H1 headless profile ──▶ H2 hosted workspaces ──▶ H3 harness in Cloud
 | H2    | Hosted workspaces       | Backend  | Done    | `make verify`, `make test-postgres` |
 | H3    | Harness in Cloud        | Full     | Done    | `make verify`, `make test-postgres` |
 | H4    | Engine credentials      | Backend  | Done    | `make verify`                       |
-| H5    | Bot creates tasks       | Backend  | Planned | `make verify`                       |
+| H5    | Bot creates tasks       | Backend  | Done    | `make verify`                       |
 | H6    | Stack, wiki and docs    | Docs     | Planned | `make verify`, a headless stack run |
 
 ## Terminology Lock
@@ -96,13 +96,13 @@ H1 headless profile ──▶ H2 hosted workspaces ──▶ H3 harness in Cloud
 
 ### Deliverables
 
-- [ ] `POST /api/harness/bot/tasks`: `workspaceId`, `key`, `startNow`, `idempotencyKey`, `person`. Bearer
+- [x] `POST /api/harness/bot/tasks`: `workspaceId`, `key`, `startNow`, `idempotencyKey`, `person`. Bearer
       `KODE_STREAM_HARNESS_BOT_TOKEN` as the other bot routes. Calls `CreateTask` with channel `webex` and actor
       `webex:<personId>`.
-- [ ] The same idempotency key returns the same task. An unknown workspace is 404. A key the workspace's source cannot
+- [x] The same idempotency key returns the same task. An unknown workspace is 404. A key the workspace's source cannot
       read is 422.
-- [ ] The webhook carries `task.created` for a bot-created task.
-- [ ] Tests: create, replay, unknown workspace, missing person, wrong token.
+- [x] The webhook carries `task.created` for a bot-created task.
+- [x] Tests: create, replay, unknown workspace, missing person, wrong token.
 
 ## Phase H6 — Stack, wiki and docs
 

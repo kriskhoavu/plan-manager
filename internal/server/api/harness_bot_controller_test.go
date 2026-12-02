@@ -1,13 +1,20 @@
 package api
 
 import (
+	"context"
+	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
+	"kode-stream/internal/common/models"
 	"kode-stream/internal/harness"
+	"kode-stream/internal/harness/domain"
+	"kode-stream/internal/harness/ports"
 	"kode-stream/internal/storage"
 )
 
@@ -90,5 +97,95 @@ func TestHarnessBotDecisionsReplayConflictAndRecordWebex(t *testing.T) {
 	missing := serveBot(handler, http.MethodPost, "/api/harness/bot/runs/run-404/decision", "s3cret", strings.Replace(botDecision, "bot-1", "bot-4", 1))
 	if missing.Code != http.StatusNotFound {
 		t.Fatalf("missing run = %d %s", missing.Code, missing.Body.String())
+	}
+}
+
+type recordingNotifier struct{}
+
+func (recordingNotifier) Deliver(context.Context, ports.Delivery) error { return nil }
+
+type botKeyScout struct{ reads int }
+
+func (s *botKeyScout) Kind() domain.SourceKind { return domain.SourceJira }
+func (s *botKeyScout) Enabled(models.WorkspaceConfig, domain.WorkspaceSettings) bool {
+	return true
+}
+func (s *botKeyScout) Poll(context.Context, models.WorkspaceConfig, domain.WorkspaceSettings) ([]domain.Candidate, error) {
+	return nil, nil
+}
+func (s *botKeyScout) ReadKey(_ context.Context, workspace models.WorkspaceConfig, _ domain.WorkspaceSettings, key string) (domain.Candidate, error) {
+	s.reads++
+	if key != "PM-9" {
+		return domain.Candidate{}, errors.New("Jira has no issue " + key)
+	}
+	return domain.Candidate{WorkspaceID: workspace.ID, Source: domain.Source{Kind: domain.SourceJira, Key: key, URL: "https://jira.example.com/browse/PM-9"}, Title: "Export the queue", Body: "Ticket text the harness read itself."}, nil
+}
+
+func TestHarnessBotCreatesATaskByKey(t *testing.T) {
+	repository, closeStore, err := storage.OpenSQLiteHarness(filepath.Join(t.TempDir(), "harness.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = closeStore() })
+	scout := &botKeyScout{}
+	service := harness.New(harness.Dependencies{Repository: repository, Workspaces: harnessTestWorkspaces{"ws": {ID: "ws"}}, Scouts: []ports.Scout{scout}, Notifier: &recordingNotifier{}, Config: harness.Config{LocalMode: true, BotToken: "s3cret"}})
+	settings := domain.DefaultSettings()
+	settings.Workspaces = []domain.WorkspaceSettings{{WorkspaceID: "ws"}}
+	if _, err := service.SaveSettings(context.Background(), settings, 0, domain.Actor{}); err != nil {
+		t.Fatal(err)
+	}
+	handler := New(Dependencies{Harness: service}).Routes()
+	const body = `{"workspaceId":"ws","key":"PM-9","startNow":false,"idempotencyKey":"msg-1","person":{"personId":"p-1","email":"anna@example.com","displayName":"Anna"}}`
+
+	created := serveBot(handler, http.MethodPost, "/api/harness/bot/tasks", "s3cret", body)
+	if created.Code != http.StatusCreated {
+		t.Fatalf("create = %d %s", created.Code, created.Body.String())
+	}
+	var task domain.Task
+	_ = json.Unmarshal(created.Body.Bytes(), &task)
+	if task.Title != "Export the queue" || task.Source.Key != "PM-9" || task.Body != "" {
+		t.Fatalf("task = %#v", task)
+	}
+	stored, _ := repository.GetTask(context.Background(), task.ID)
+	if stored.Body != "Ticket text the harness read itself." {
+		t.Fatalf("stored body = %q", stored.Body)
+	}
+	events, _ := repository.EventsAfter(context.Background(), 0, 100)
+	createdEvents := 0
+	for _, event := range events {
+		if event.Kind == domain.EventTaskCreated {
+			createdEvents++
+			if event.Actor == nil || event.Actor.ActorID != "webex:p-1" {
+				t.Fatalf("task.created actor = %#v", event.Actor)
+			}
+		}
+	}
+	if createdEvents != 1 {
+		t.Fatalf("task.created events = %d", createdEvents)
+	}
+	if due, _ := repository.DueNotifications(context.Background(), time.Now().Add(time.Hour), 10); len(due) != 1 {
+		t.Fatalf("outbox = %d, want task.created queued for the webhook", len(due))
+	}
+
+	replay := serveBot(handler, http.MethodPost, "/api/harness/bot/tasks", "s3cret", body)
+	var again domain.Task
+	_ = json.Unmarshal(replay.Body.Bytes(), &again)
+	if replay.Code != http.StatusOK || again.ID != task.ID || scout.reads != 1 {
+		t.Fatalf("replay = %d %s reads = %d", replay.Code, replay.Body.String(), scout.reads)
+	}
+
+	cases := []struct {
+		name, token, body string
+		code              int
+	}{
+		{"unknown workspace", "s3cret", `{"workspaceId":"nope","key":"PM-9","idempotencyKey":"msg-2","person":{"personId":"p-1"}}`, http.StatusNotFound},
+		{"unreadable key", "s3cret", `{"workspaceId":"ws","key":"PM-404","idempotencyKey":"msg-3","person":{"personId":"p-1"}}`, http.StatusUnprocessableEntity},
+		{"missing person", "s3cret", `{"workspaceId":"ws","key":"PM-9","idempotencyKey":"msg-4","person":{}}`, http.StatusBadRequest},
+		{"wrong token", "wrong", body, http.StatusUnauthorized},
+	}
+	for _, tc := range cases {
+		if response := serveBot(handler, http.MethodPost, "/api/harness/bot/tasks", tc.token, tc.body); response.Code != tc.code {
+			t.Fatalf("%s = %d %s", tc.name, response.Code, response.Body.String())
+		}
 	}
 }

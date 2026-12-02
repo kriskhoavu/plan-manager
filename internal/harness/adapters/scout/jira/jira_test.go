@@ -58,3 +58,22 @@ func TestJiraScoutCarriesTheReporterAndComments(t *testing.T) {
 		t.Fatal("an id that would break the markup was mentioned")
 	}
 }
+
+func TestJiraScoutReadsOneIssueByKey(t *testing.T) {
+	searcher := &fakeSearcher{}
+	scout := New(searcher)
+	workspace := models.WorkspaceConfig{ID: "ws", Jira: &models.JiraConnection{BaseURL: "https://jira"}}
+	settings := domain.WorkspaceSettings{WorkspaceID: "ws", Jira: &domain.JiraSourceSettings{Enabled: true, JQL: "project = PM", Max: 10}}
+	candidate, err := scout.ReadKey(context.Background(), workspace, settings, "PM-2")
+	if err != nil || candidate.Title != "Open" || searcher.jql != "key = PM-2" {
+		t.Fatalf("candidate = %#v jql = %q err=%v", candidate, searcher.jql, err)
+	}
+	for _, key := range []string{"PM-9", "pm-2", "PM-2 OR project = X"} {
+		if _, err := scout.ReadKey(context.Background(), workspace, settings, key); err == nil {
+			t.Fatalf("%q was read", key)
+		}
+	}
+	if _, err := scout.ReadKey(context.Background(), models.WorkspaceConfig{ID: "ws"}, settings, "PM-2"); err == nil {
+		t.Fatal("a workspace without Jira read a key")
+	}
+}

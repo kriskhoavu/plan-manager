@@ -267,3 +267,13 @@ func (p *Poller) Health() []Health {
 	})
 	return out
 }
+
+// KeyReader returns the scout of a kind that can read one ticket by key.
+func (p *Poller) KeyReader(kind domain.SourceKind) (ports.Scout, ports.KeyReader, bool) {
+	for _, scout := range p.scouts {
+		if reader, ok := scout.(ports.KeyReader); ok && scout.Kind() == kind {
+			return scout, reader, true
+		}
+	}
+	return nil, nil, false
+}

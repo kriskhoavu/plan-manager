@@ -129,3 +129,45 @@ func (a *harnessBotController) decideRun(w http.ResponseWriter, r *http.Request)
 	approval, err := a.harness.DecideRun(r.Context(), r.PathValue("id"), input)
 	writeHarnessDecision(w, approval, err)
 }
+
+type harnessBotTask struct {
+	WorkspaceID    string          `json:"workspaceId"`
+	Key            string          `json:"key"`
+	StartNow       bool            `json:"startNow"`
+	IdempotencyKey string          `json:"idempotencyKey"`
+	Person         harnessBotActor `json:"person"`
+}
+
+// createTask names a ticket by key. The harness reads the ticket itself, so the bot sends no ticket text.
+func (a *harnessBotController) createTask(w http.ResponseWriter, r *http.Request) {
+	var request harnessBotTask
+	if !decodeLimitedJSON(w, r, &request, maxHarnessBodyBytes, true) {
+		return
+	}
+	if strings.TrimSpace(request.Person.PersonID) == "" {
+		writeHarnessInvalid(w, "person.personId is required")
+		return
+	}
+	if strings.TrimSpace(request.IdempotencyKey) == "" {
+		writeHarnessInvalid(w, "idempotencyKey is required")
+		return
+	}
+	name := strings.TrimSpace(request.Person.DisplayName)
+	if name == "" {
+		name = request.Person.Email
+	}
+	actor := domain.Actor{ActorID: "webex:" + strings.TrimSpace(request.Person.PersonID), DisplayName: boundedHeader(name), Email: boundedHeader(request.Person.Email)}
+	input := harness.CreateTaskInput{WorkspaceID: request.WorkspaceID, Key: request.Key, StartNow: request.StartNow, IdempotencyKey: request.IdempotencyKey}
+	task, created, err := a.harness.CreateTaskFromSource(r.Context(), input, actor, domain.ChannelWebex)
+	task.Body = ""
+	switch {
+	case harness.IsUnreadableKey(err):
+		writeJSON(w, http.StatusUnprocessableEntity, map[string]string{"error": err.Error(), "code": "unreadable_key"})
+	case err != nil:
+		writeHarnessError(w, err)
+	case created:
+		writeJSON(w, http.StatusCreated, task)
+	default:
+		writeJSON(w, http.StatusOK, task)
+	}
+}

@@ -3,6 +3,7 @@ package jira
 import (
 	"context"
 	"fmt"
+	"regexp"
 	"strings"
 	"time"
 
@@ -52,23 +53,47 @@ func (s *Scout) Poll(ctx context.Context, workspace models.WorkspaceConfig, sett
 		if issue.StatusCategory == "done" {
 			continue
 		}
-		source := domain.Source{Kind: domain.SourceJira, Key: issue.Key, URL: issue.BrowserURL, Status: issue.Status, Labels: issue.Labels, Priority: issue.Priority, Assignee: issue.Assignee, Epic: issue.Epic}
-		if len(issue.FixVersions) > 0 {
-			source.Milestone = issue.FixVersions[0]
-		}
-		if updated, err := time.Parse(jiraTime, issue.UpdatedAt); err == nil {
-			updated = updated.UTC()
-			source.UpdatedAt = &updated
-		}
-		if issue.Reporter != nil && issue.Reporter.DisplayName != "" {
-			source.Reporter = &domain.Person{Name: issue.Reporter.DisplayName, Mention: mention(*workspace.Jira, issue.Reporter.AccountID)}
-		}
-		comments := make([]domain.Comment, 0, len(issue.Comments))
-		for _, comment := range issue.Comments {
-			created, _ := time.Parse(jiraTime, comment.CreatedAt)
-			comments = append(comments, domain.Comment{ID: comment.ID, Author: comment.Author, CreatedAt: created.UTC(), Body: comment.Body})
-		}
-		candidates = append(candidates, domain.Candidate{WorkspaceID: workspace.ID, Source: source, Title: issue.Summary, Body: issue.Description, DependsOnKeys: issue.BlockedBy, EstimatedMinutes: int(issue.OriginalEstimateSeconds / 60), Comments: comments})
+		candidates = append(candidates, candidateOf(workspace, issue))
 	}
 	return candidates, nil
+}
+
+func candidateOf(workspace models.WorkspaceConfig, issue appjira.SearchedIssue) domain.Candidate {
+	source := domain.Source{Kind: domain.SourceJira, Key: issue.Key, URL: issue.BrowserURL, Status: issue.Status, Labels: issue.Labels, Priority: issue.Priority, Assignee: issue.Assignee, Epic: issue.Epic}
+	if len(issue.FixVersions) > 0 {
+		source.Milestone = issue.FixVersions[0]
+	}
+	if updated, err := time.Parse(jiraTime, issue.UpdatedAt); err == nil {
+		updated = updated.UTC()
+		source.UpdatedAt = &updated
+	}
+	if issue.Reporter != nil && issue.Reporter.DisplayName != "" {
+		source.Reporter = &domain.Person{Name: issue.Reporter.DisplayName, Mention: mention(*workspace.Jira, issue.Reporter.AccountID)}
+	}
+	comments := make([]domain.Comment, 0, len(issue.Comments))
+	for _, comment := range issue.Comments {
+		created, _ := time.Parse(jiraTime, comment.CreatedAt)
+		comments = append(comments, domain.Comment{ID: comment.ID, Author: comment.Author, CreatedAt: created.UTC(), Body: comment.Body})
+	}
+	return domain.Candidate{WorkspaceID: workspace.ID, Source: source, Title: issue.Summary, Body: issue.Description, DependsOnKeys: issue.BlockedBy, EstimatedMinutes: int(issue.OriginalEstimateSeconds / 60), Comments: comments}
+}
+
+var issueKey = regexp.MustCompile(`^[A-Z][A-Z0-9_]*-[0-9]+$`)
+
+// ReadKey reads one issue, so a task created by key carries the ticket's own text.
+func (s *Scout) ReadKey(ctx context.Context, workspace models.WorkspaceConfig, settings domain.WorkspaceSettings, key string) (domain.Candidate, error) {
+	if !s.Enabled(workspace, settings) {
+		return domain.Candidate{}, fmt.Errorf("workspace %s has no Jira connection", workspace.ID)
+	}
+	if !issueKey.MatchString(key) {
+		return domain.Candidate{}, fmt.Errorf("%q is not a Jira key", key)
+	}
+	issues, err := s.client.SearchIssues(ctx, *workspace.Jira, "key = "+key, 1)
+	if err != nil {
+		return domain.Candidate{}, err
+	}
+	if len(issues) == 0 || issues[0].Key != key {
+		return domain.Candidate{}, fmt.Errorf("Jira has no issue %s that this connection can read", key)
+	}
+	return candidateOf(workspace, issues[0]), nil
 }

@@ -89,6 +89,7 @@ const (
 	EventSettingsUpdated    EventKind = "settings.updated"
 	EventNotificationFailed EventKind = "notification.failed"
 	EventEngineUnavailable  EventKind = "engine.unavailable"
+	EventTaskCreated        EventKind = "task.created"
 )
 
 type Event struct {

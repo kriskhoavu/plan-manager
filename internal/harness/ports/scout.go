@@ -12,3 +12,8 @@ type Scout interface {
 	Enabled(workspace models.WorkspaceConfig, settings domain.WorkspaceSettings) bool
 	Poll(ctx context.Context, workspace models.WorkspaceConfig, settings domain.WorkspaceSettings) ([]domain.Candidate, error)
 }
+
+// KeyReader reads one ticket by its key. A scout implements it when its source can.
+type KeyReader interface {
+	ReadKey(ctx context.Context, workspace models.WorkspaceConfig, settings domain.WorkspaceSettings, key string) (domain.Candidate, error)
+}
