@@ -28,8 +28,13 @@ import { AgentPane, AgentsTab, useHeldAgentSessions, type AgentFocus, type Agent
 import { HarnessRunTab } from '../features/workstream/HarnessRunTab';
 import { takeOverByHand } from '../features/workstream/takeOver';
 import { useBoardHarness } from '../features/workstream/useBoardHarness';
-import { workForItem } from '../features/workstream/harnessJoin';
+import { hasActiveRun, syntheticItemPrefix, workForItem } from '../features/workstream/harnessJoin';
 import { ItemRunView } from '../features/item-workspace/ItemRunView';
+import { KeyHeader, KeyLinks, KeyPath, KeyTabs } from '../features/item-workspace/KeyTabs';
+import { RunNotStarted } from '../features/item-workspace/RunNotStarted';
+import { SnapshotPlanView } from '../features/item-workspace/SnapshotPlanView';
+import { TicketKeyView } from '../features/item-workspace/TicketKeyView';
+import { RunWithHarnessDialog } from '../features/workstream/RunWithHarnessDialog';
 import type { ItemView } from '../app/router';
 import '../features/harness/harness.css';
 import { useItemSessions } from '../features/workstream/useItemSessions';
@@ -45,9 +50,21 @@ import { TreeNode } from '../features/item-workspace/FileTreeNode';
 import { EmptyDocumentState, StatusBadge } from '../features/item-workspace/ItemBadges';
 import { useCapability } from '../app/runtimeCapabilities';
 
-export function ItemWorkspacePage({ itemId, view, onViewChange, refreshKey, workspaces, onBack, onContentChanged }: { itemId: string; /** `run` shows the item's harness run whole, full width. */ view?: ItemView; onViewChange?: (view?: ItemView) => void; refreshKey: number; workspaces: WorkspaceConfig[]; onBack: () => void; onContentChanged?: () => void | Promise<void> }) {
-  const canWrite = useCapability('write');
+type ItemPageProps = { itemId: string; /** The tab to show; without one the page picks. */ view?: ItemView; onViewChange?: (view: ItemView) => void; refreshKey: number; workspaces: WorkspaceConfig[]; onBack: () => void; onContentChanged?: () => void | Promise<void> };
+
+// One key's page. A ticket without a plan has its own page; a plan has its Plan and Run tabs.
+export function ItemWorkspacePage(props: ItemPageProps) {
+  if (props.itemId.startsWith(syntheticItemPrefix)) return <TicketKeyView taskId={props.itemId.slice(syntheticItemPrefix.length)} view={props.view} onViewChange={props.onViewChange} onBack={props.onBack} />;
+  return <PlanItemPage {...props} />;
+}
+
+function PlanItemPage({ itemId, view, onViewChange, refreshKey, workspaces, onBack, onContentChanged }: ItemPageProps) {
+  const canWriteHere = useCapability('write');
   const [plan, setPlan] = useState<ItemDetail | null>(null);
+  // A plan on another branch is read from its commit and never written.
+  const offCheckout = plan?.sourceMode === 'snapshot';
+  const canWrite = canWriteHere && !offCheckout;
+  const [runDialogOpen, setRunDialogOpen] = useState(false);
   const [files, setFiles] = useState<FileNode[]>([]);
   const [metadataDraft, setMetadataDraft] = useState<ItemMetadataUpdateInput>({});
   const [savingMetadata, setSavingMetadata] = useState(false);
@@ -169,6 +186,7 @@ export function ItemWorkspacePage({ itemId, view, onViewChange, refreshKey, work
         const nextPlan = await api.item(itemId, controller.signal);
         if (controller.signal.aborted) return;
         setPlan(nextPlan);
+        if (nextPlan.sourceMode === 'snapshot') return;
         const tree = await api.files(itemId, undefined, controller.signal);
         if (controller.signal.aborted) return;
         setFiles(tree);
@@ -559,8 +577,24 @@ export function ItemWorkspacePage({ itemId, view, onViewChange, refreshKey, work
     return <section className="empty-state"><button className="ghost" onClick={goBack}><ArrowLeft size={16} /> Back</button>{error ? <p className="error">{error}</p> : <p>Loading item...</p>}</section>;
   }
 
-  if (view === 'run' && work?.run) {
-    return <ItemRunView plan={plan} work={{ ...work, run: work.run }} harness={harness} onBack={() => (onViewChange ? onViewChange(undefined) : goBack())} />;
+  // The Run tab shows a run, or offers one. A plan on another branch with no run has none.
+  const runTab = Boolean(work) || (Boolean(harness.state.status?.enabled) && !offCheckout);
+  const pageTab: ItemView = view === 'run' && runTab ? 'run' : view === 'plan' || !work ? 'plan' : work.run && (hasActiveRun(work.task, work.run) || work.waiting.length > 0) ? 'run' : 'plan';
+  const keyTabs = runTab ? <KeyTabs value={pageTab} run onChange={(next) => onViewChange?.(next)} /> : undefined;
+  const keyPath = <KeyPath scope={plan.scope} identifier={plan.identifier} task={work?.task} planBranch={offCheckout ? plan.branch : undefined} run={work?.run} />;
+  const runDialog = runDialogOpen && <RunWithHarnessDialog item={plan} workspace={workspaceConfig ?? undefined} harness={harness} onClose={() => setRunDialogOpen(false)} onStarted={() => { setRunDialogOpen(false); void harness.refresh(); }} />;
+
+  if (pageTab === 'run' && work?.run) {
+    return <ItemRunView title={plan.title} path={keyPath} tabs={keyTabs} work={{ ...work, run: work.run }} harness={harness} onBack={goBack} />;
+  }
+  if (pageTab === 'run' || offCheckout) {
+    return (
+      <section className="workspace-page hx" aria-label={`${plan.identifier}, ${pageTab === 'run' ? 'run' : 'plan read only'}`}>
+        <KeyHeader title={plan.title} path={keyPath} tabs={keyTabs} onBack={goBack} />
+        {pageTab === 'run' ? <RunNotStarted work={work} harness={harness} onRunWithHarness={() => setRunDialogOpen(true)} /> : <SnapshotPlanView plan={plan} />}
+        {runDialog}
+      </section>
+    );
   }
 
   return (
@@ -577,9 +611,11 @@ export function ItemWorkspacePage({ itemId, view, onViewChange, refreshKey, work
             {workspaceConfig ? <><span className="sr-only">Checkout: {currentCheckoutBranch || workspaceConfig.baselineBranch}</span><BranchCheckoutPicker workspaceId={workspaceConfig.id} currentCheckoutBranch={currentCheckoutBranch || workspaceConfig.baselineBranch} branches={checkoutBranches.states[workspaceConfig.id]?.branches ?? []} gitStatus={gitStatus} ariaLabel="Select checkout branch" listboxLabel="Checkout branches" onSwitched={async () => { await onContentChanged?.(); }} /></> : <span className="workspace-item-path-segment">Checkout: {currentCheckoutBranch || '...'}</span>}
             <span className="workspace-item-path-separator">/</span>
             <span className="workspace-item-path-segment">{plan?.identifier ?? '...'}</span>
+            {work && <KeyLinks task={work.task} run={work.run} />}
           </div>
         </div>
         <div className="workspace-header-actions">
+          {keyTabs}
           <button
             className={`icon-button workspace-git-status-button${gitStatus?.dirty ? ' is-dirty' : ''}`}
             type="button"

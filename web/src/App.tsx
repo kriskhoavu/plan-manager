@@ -1,4 +1,4 @@
-import { lazy, Suspense, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useDismiss } from './components/useDismiss';
 import { LeftNav, WorkspaceMenu } from './app/AppNavigation';
 import { Bell, BookOpen, ChevronDown, KanbanSquare as WorkstreamIcon, Moon, Search, Sun, FolderGit2, Settings, Bot } from 'lucide-react';
@@ -14,6 +14,7 @@ import { useAppSettings } from './features/settings/appSettings';
 import { EmbeddedTerminalDock } from './features/ai-session/EmbeddedTerminalDock';
 import { readStringPreference, writePreference } from './shared/preferences/store';
 import { RuntimeContextProvider } from './app/runtimeCapabilities';
+import { runItemId } from './features/workstream/runItem';
 import './features/harness/harness.css';
 
 const WorkstreamPage = lazy(() => import('./pages/WorkstreamPage').then((module) => ({ default: module.WorkstreamPage })));
@@ -23,7 +24,6 @@ const SettingsPage = lazy(() => import('./pages/SettingsPage').then((module) => 
 const KnowledgePage = lazy(() => import('./pages/KnowledgePage').then((module) => ({ default: module.KnowledgePage })));
 const CanvasPage = lazy(() => import('./pages/CanvasPage').then((module) => ({ default: module.CanvasPage })));
 const BranchReviewPage = lazy(() => import('./pages/BranchReviewPage').then((module) => ({ default: module.BranchReviewPage })));
-const HarnessRunRedirect = lazy(() => import('./features/workstream/HarnessRunRedirect').then((module) => ({ default: module.HarnessRunRedirect })));
 
 export function App() {
   const {
@@ -52,6 +52,17 @@ export function App() {
   const profileMenuRef = useRef<HTMLDivElement | null>(null);
   const cloudUserLabel = runtimeContext.user?.name || runtimeContext.user?.email || runtimeContext.user?.id || 'Cloud user';
   const modeLabel = dataStatus === 'unavailable' ? 'Runtime unavailable' : runtimeContext.mode === 'cloud' ? `Cloud · ${runtimeContext.role ?? 'viewer'}` : 'Local';
+
+  // A run's link opens its key's item page on the Run tab.
+  const runLinkId = route.name === 'harness-run' ? route.runId : '';
+  useEffect(() => {
+    if (!runLinkId) return;
+    const controller = new AbortController();
+    void runItemId(runLinkId, controller.signal).then((itemId) => {
+      if (!controller.signal.aborted) replace(itemId ? { name: 'item', itemId, view: 'run' } : { name: 'workstream' });
+    });
+    return () => controller.abort();
+  }, [runLinkId]);
 
   useDismiss(workspaceMenuRef, workspaceMenuOpen, () => setWorkspaceMenuOpen(false));
   useDismiss(profileMenuRef, profileMenuOpen, () => setProfileMenuOpen(false));
@@ -198,7 +209,7 @@ export function App() {
           onImported={(itemId) => { void refreshAppData(); navigate({ name: 'item', itemId }); }}
           onCheckoutSwitched={async () => { await refreshAppData(); navigate({ name: 'workstream' }); }}
         /></Suspense>}
-        {route.name === 'harness-run' && <Suspense fallback={<section className="empty-state">Opening this run…</section>}><HarnessRunRedirect runId={route.runId} onResolved={(itemId) => replace({ name: 'item', itemId, view: 'run' })} onMissing={() => replace({ name: 'workstream' })} onBack={() => navigate({ name: 'workstream' })} /></Suspense>}
+        {route.name === 'harness-run' && <section className="empty-state" role="status">Opening this run…</section>}
         {route.name === 'not-found' && <section className="empty-state" role="alert"><h1>Page not found</h1><p>This link is not a Kode Stream route.</p><button type="button" className="primary" onClick={() => navigate({ name: 'workstream' })}>Go to Workstream</button></section>}
       </main>
 

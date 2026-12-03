@@ -19,7 +19,7 @@ B1 plans on every branch ──▶ B2 one card ──▶ B3 item page
 |-------|--------------------------|----------|---------|-------------------------------------------|
 | B1    | Plans on every branch    | Backend  | Done    | `make verify`, `make test-postgres`       |
 | B2    | One card                 | Frontend | Done    | `make verify`                             |
-| B3    | The item page            | Frontend | Pending | `make verify`                             |
+| B3    | The item page            | Frontend | Done    | `make verify`                             |
 | B4    | Configure workspace      | Both     | Pending | `make verify`                             |
 | B5    | The harness continues    | Backend  | Pending | `make verify`, a Cloud stack run          |
 | B6    | Docs and wiki            | Docs     | Pending | `make verify`, both local stacks          |
@@ -64,12 +64,12 @@ B1 plans on every branch ──▶ B2 one card ──▶ B3 item page
 
 ### Deliverables
 
-- [ ] `ItemWorkspacePage` holds the Plan and Run tabs and the shared header: key, ticket link, plan branch and pull
+- [x] `ItemWorkspacePage` holds the Plan and Run tabs and the shared header: key, ticket link, plan branch and pull
       request.
-- [ ] It opens on the tab the README's table names. A plan off the checkout is read only and names its branch.
-- [ ] A key with a run and no plan opens the same page, its Plan tab showing the ticket.
-- [ ] `/harness/runs/{id}` opens the key's page on the Run tab. Delete `HarnessRunPage` and `HarnessRunRedirect`.
-- [ ] Tests for each row of the README's table and for the run route.
+- [x] It opens on the tab the README's table names. A plan off the checkout is read only and names its branch.
+- [x] A key with a run and no plan opens the same page, its Plan tab showing the ticket.
+- [x] `/harness/runs/{id}` opens the key's page on the Run tab. Delete `HarnessRunPage` and `HarnessRunRedirect`.
+- [x] Tests for each row of the README's table and for the run route.
 
 ## Phase B4 — Configure workspace
 

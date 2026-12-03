@@ -3,7 +3,7 @@ export interface KnowledgeLocation { workspaceId?: string; slug?: string; view?:
 export type WorkbenchView = 'canvas' | 'sessions';
 export interface CanvasLocation { workspaceId?: string; selectedNodeId?: string; view?: WorkbenchView; }
 export interface ReviewLocation { workspaceId?: string; branch?: string; }
-export type ItemView = 'run';
+export type ItemView = 'plan' | 'run';
 export type HarnessRunTab = 'ticket' | 'plan' | 'stages' | 'findings' | 'changes' | 'live' | 'links';
 
 export type Route =
@@ -13,8 +13,9 @@ export type Route =
   | { name: 'knowledge'; location?: KnowledgeLocation }
   | { name: 'canvas'; location?: CanvasLocation }
   | { name: 'review'; location?: ReviewLocation }
-  | { name: 'item'; itemId: string; /** `run` shows the item's harness run whole, full width. */ view?: ItemView }
-  /** Redirects to the card that holds the run. */
+  /** One key's page. `plan` or `run` names its tab; without one the page picks. A ticket without a plan has the id `harness:<taskId>`. */
+  | { name: 'item'; itemId: string; view?: ItemView }
+  /** Opens the key's item page on its Run tab. */
   | { name: 'harness-run'; runId: string }
   | { name: 'not-found'; path: string };
 
@@ -38,7 +39,8 @@ export function routeFromPath(path: string, search = ''): Route {
   if (path.startsWith('/items/')) {
     const itemId = decodeURIComponent(path.split('/')[2] ?? '');
     if (!itemId) return { name: 'not-found', path };
-    const view = new URLSearchParams(search).get('view') === 'run' ? 'run' : undefined;
+    const asked = new URLSearchParams(search).get('view');
+    const view = asked === 'run' || asked === 'plan' ? asked : undefined;
     return view ? { name: 'item', itemId, view } : { name: 'item', itemId };
   }
   if (path === '/harness' || path.startsWith('/harness/')) {

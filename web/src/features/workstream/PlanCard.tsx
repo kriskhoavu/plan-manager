@@ -45,7 +45,7 @@ export const PlanCard = memo(function PlanCard({ item: plan, workspace, pending,
   const offCheckout = plan.sourceMode === 'snapshot';
   const navigate = (event: MouseEvent<HTMLButtonElement>) => {
     event.stopPropagation();
-    if (synthetic) onOpenTask?.(); else onOpen();
+    onOpen();
   };
   const preview = () => { if (synthetic) onOpenTask?.(); else onPreview(); };
   const classes = ['plan-card'];
