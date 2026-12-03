@@ -18,7 +18,7 @@ B1 plans on every branch ──▶ B2 one card ──▶ B3 item page
 | Phase | Name                     | Track    | Status  | Verification                              |
 |-------|--------------------------|----------|---------|-------------------------------------------|
 | B1    | Plans on every branch    | Backend  | Done    | `make verify`, `make test-postgres`       |
-| B2    | One card                 | Frontend | Pending | `make verify`                             |
+| B2    | One card                 | Frontend | Done    | `make verify`                             |
 | B3    | The item page            | Frontend | Pending | `make verify`                             |
 | B4    | Configure workspace      | Both     | Pending | `make verify`                             |
 | B5    | The harness continues    | Backend  | Pending | `make verify`, a Cloud stack run          |
@@ -48,16 +48,16 @@ B1 plans on every branch ──▶ B2 one card ──▶ B3 item page
 
 ### Deliverables
 
-- [ ] Remove the Tasks · Plans toggle, `boardKind` and its preference. The board shows one card per key from the plans,
+- [x] Remove the Tasks · Plans toggle, `boardKind` and its preference. The board shows one card per key from the plans,
       the harness tasks and the runs.
-- [ ] Columns To do, Draft, In Progress, Review, Done, set by the rule in the README. An unknown plan `status` shows in
+- [x] Columns To do, Draft, In Progress, Review, Done, set by the rule in the README. An unknown plan `status` shows in
       Draft with a warning.
-- [ ] One card component: the plan or ticket content, with today's run overlay (pulse, amber ring, pipeline, progress).
-- [ ] The ticket label names the source kind. The plan names its branch when it is not the checkout.
-- [ ] Drag: an unstarted task from To do to Draft starts it; a card without an active run writes its plan's `status`
+- [x] One card component: the plan or ticket content, with today's run overlay (pulse, amber ring, pipeline, progress).
+- [x] The ticket label names the source kind. The plan names its branch when it is not the checkout.
+- [x] Drag: an unstarted task from To do to Draft starts it; a card without an active run writes its plan's `status`
       when the plan is on the checkout; a card with an active run does not drag.
-- [ ] The list layout keeps the Task Queue's order and wait reasons for cards with a task.
-- [ ] Tests for the column rule, the drags and the overlay. If a changed file is vendored into the console, stop: the
+- [x] The list layout keeps the Task Queue's order and wait reasons for cards with a task.
+- [x] Tests for the column rule, the drags and the overlay. If a changed file is vendored into the console, stop: the
       console re-syncs in its own commit.
 
 ## Phase B3 — The item page

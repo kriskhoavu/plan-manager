@@ -15,7 +15,7 @@ import type { CardWork } from './harnessJoin';
 import type { ItemAgents } from './useItemSessions';
 import './planList.css';
 
-export function PlanListView({ items, workspace, loading, pendingIds, workOf, agentsOf, harnessOn = false, onPreview, onOpen, onMove, onOpenAgent, onRunWithHarness }: {
+export function PlanListView({ items, workspace, loading, pendingIds, workOf, agentsOf, harnessOn = false, isMovable, onPreview, onOpen, onMove, onOpenAgent, onRunWithHarness }: {
 	items: ItemSummary[];
 	workspace?: WorkspaceConfig;
 	loading: boolean;
@@ -23,6 +23,7 @@ export function PlanListView({ items, workspace, loading, pendingIds, workOf, ag
 	workOf: (id: string) => CardWork | undefined;
 	agentsOf?: (id: string) => ItemAgents | undefined;
 	harnessOn?: boolean;
+	isMovable?: (id: string) => boolean;
 	onPreview: (item: ItemSummary) => void;
 	onOpen: (item: ItemSummary) => void;
 	onMove: (item: ItemSummary, status: ItemStatus) => void;
@@ -43,7 +44,7 @@ export function PlanListView({ items, workspace, loading, pendingIds, workOf, ag
 					<ol className="hx-queue-list plan-list-rows" aria-label={statusLabels[group.status]}>
 						{group.rows.map((item) => {
 							const work = workOf(item.id);
-							const movable = isItemDraggable(item) && !isDocumentationMetadataSource(item.metadataSource);
+							const movable = isItemDraggable(item) && !isDocumentationMetadataSource(item.metadataSource) && (isMovable?.(item.id) ?? true);
 							const showKey = Boolean(item.identifier) && item.identifier.toLowerCase() !== item.title.toLowerCase();
 							const open = (event: MouseEvent) => { event.stopPropagation(); onOpen(item); };
 							const source = sourceLabel(item, workspace);

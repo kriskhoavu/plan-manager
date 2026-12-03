@@ -1,18 +1,12 @@
 import { useState } from 'react';
 import { writePreference } from '../../shared/preferences/store';
-import { type BoardKind, type BoardLayout, boardKindPreference, layoutPreferences, readBoardKind, readBoardLayout } from './boardPreferences';
+import { type BoardLayout, layoutPreference, readBoardLayout } from './boardPreferences';
 
-export function useBoardView(harnessOn: boolean) {
-	const [boardKind, setBoardKindState] = useState<BoardKind>(() => readBoardKind());
-	const [layouts, setLayouts] = useState<Record<BoardKind, BoardLayout>>(() => ({ tasks: readBoardLayout('tasks'), plans: readBoardLayout('plans') }));
-	const shownKind: BoardKind = harnessOn ? boardKind : 'plans';
-	const setBoardKind = (kind: BoardKind) => {
-		setBoardKindState(kind);
-		writePreference(boardKindPreference, kind);
+export function useBoardView() {
+	const [layout, setLayoutState] = useState<BoardLayout>(() => readBoardLayout());
+	const setLayout = (next: BoardLayout) => {
+		setLayoutState(next);
+		writePreference(layoutPreference, next);
 	};
-	const setLayout = (layout: BoardLayout) => {
-		setLayouts((current) => ({ ...current, [shownKind]: layout }));
-		writePreference(layoutPreferences[shownKind], layout);
-	};
-	return { setBoardKind, shownKind, shownLayout: layouts[shownKind], setLayout };
+	return { layout, setLayout };
 }

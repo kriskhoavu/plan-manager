@@ -1,6 +1,6 @@
 import { memo } from 'react';
 import type { DragEvent, MouseEvent } from 'react';
-import { FileText, Ticket } from 'lucide-react';
+import { FileText, GitBranch, Ticket, TriangleAlert } from 'lucide-react';
 import { StatusMenu } from '../../components/StatusMenu';
 import type { ItemStatus, ItemSummary, WorkspaceConfig } from '../../lib/types';
 import { isDocumentationMetadataSource } from '../../lib/vocabulary';
@@ -8,10 +8,10 @@ import { sourceLabel } from './filtering';
 import { isItemDraggable } from './dragAndDrop';
 import { AgentCluster, type AgentFocus } from './AgentsPanel';
 import { type ItemAgents } from './useItemSessions';
-import { isSyntheticItem, type CardWork } from './harnessJoin';
+import { isSyntheticItem, ticketLabels, type CardWork } from './harnessJoin';
 import { ByHandChip, HarnessCardChips } from './HarnessCardChips';
 
-export const PlanCard = memo(function PlanCard({ item: plan, workspace, pending, active, created, agents, work, harnessOn = false, autoStatus = false, startable = false, onRunWithHarness, onOpenTask, onDragStart, onDragEnd, onPreview, onOpen, onMove, onOpenAgent }: {
+export const PlanCard = memo(function PlanCard({ item: plan, workspace, pending, active, created, agents, work, harnessOn = false, movable = true, startable = false, onRunWithHarness, onOpenTask, onDragStart, onDragEnd, onPreview, onOpen, onMove, onOpenAgent }: {
   item: ItemSummary;
   workspace?: WorkspaceConfig;
   pending: boolean;
@@ -20,7 +20,8 @@ export const PlanCard = memo(function PlanCard({ item: plan, workspace, pending,
   agents?: ItemAgents;
   work?: CardWork;
   harnessOn?: boolean;
-  autoStatus?: boolean;
+  // False while the harness owns the column, or when the plan is not on the checkout.
+  movable?: boolean;
   startable?: boolean;
   onRunWithHarness?: () => void;
   onOpenTask?: () => void;
@@ -39,7 +40,9 @@ export const PlanCard = memo(function PlanCard({ item: plan, workspace, pending,
   const tags = (docs ? plan.tags.filter((tag) => tag !== plan.scope && tag !== plan.identifier) : plan.tags).filter((tag) => tag !== source);
   const synthetic = isSyntheticItem(plan);
   const keyOpens = !docs && (synthetic || showItem);
-  const draggable = startable || (isItemDraggable(plan) && !pending && !synthetic && !autoStatus);
+  const draggable = startable || (isItemDraggable(plan) && !pending && !synthetic && movable);
+  const ticketLabel = work ? ticketLabels[work.task.source.kind] : 'Ticket';
+  const offCheckout = plan.sourceMode === 'snapshot';
   const navigate = (event: MouseEvent<HTMLButtonElement>) => {
     event.stopPropagation();
     if (synthetic) onOpenTask?.(); else onOpen();
@@ -77,9 +80,9 @@ export const PlanCard = memo(function PlanCard({ item: plan, workspace, pending,
     >
       {!docs && (
         <div className="card-kind-row">
-          <span className={synthetic ? 'card-kind ticket' : 'card-kind plan'} title={synthetic ? 'A Jira ticket the harness holds. No plan on this branch yet.' : undefined}>
+          <span className={synthetic ? 'card-kind ticket' : 'card-kind plan'} title={synthetic ? `${ticketLabel}. No plan yet: the harness writes it.` : undefined}>
             {synthetic ? <Ticket size={13} aria-hidden="true" /> : <FileText size={13} aria-hidden="true" />}
-            <span>{synthetic ? 'Jira ticket' : 'Plan'}</span>
+            <span>{synthetic ? ticketLabel : 'Plan'}</span>
             {keyOpens && <><span aria-hidden="true">·</span><button type="button" className="card-kind-key" title={`Open ${plan.identifier}`} onPointerDown={(event) => event.stopPropagation()} onClick={navigate}>{plan.identifier}</button></>}
           </span>
           {!synthetic && <AgentCluster agents={agents} title={plan.title} onOpen={onOpenAgent} />}
@@ -92,6 +95,8 @@ export const PlanCard = memo(function PlanCard({ item: plan, workspace, pending,
         {docs && source && <span className="card-badges"><span className="source-badge docs">{source}</span></span>}
       </div>
       {docs && showItem && <span className="plan-card-identifier">{plan.identifier}</span>}
+      {offCheckout && <span className="plan-card-branch" title={`Read only: this plan is on ${plan.branch}`}><GitBranch size={12} aria-hidden="true" />{plan.branch}</span>}
+      {plan.unknownStatus && <span className="plan-card-warning" role="note"><TriangleAlert size={12} aria-hidden="true" />Unknown status “{plan.unknownStatus}”</span>}
       {work ? <HarnessCardChips work={work} /> : harnessOn && !docs && plan.status !== 'unsorted' && (
         <div className="plan-card-harness plan-card-harness-chips">
           <ByHandChip />
@@ -105,7 +110,7 @@ export const PlanCard = memo(function PlanCard({ item: plan, workspace, pending,
         <time>{plan.updatedAt ? new Date(plan.updatedAt).toLocaleDateString() : 'No date'}</time>
       </footer>
       {tags.length > 0 && <div className="tags">{tags.slice(0, 3).map((tag: string) => <span key={tag}>{tag}</span>)}</div>}
-      {plan.status !== 'unsorted' && !synthetic && !autoStatus && !isDocumentationMetadataSource(plan.metadataSource) && (
+      {plan.status !== 'unsorted' && !synthetic && movable && !isDocumentationMetadataSource(plan.metadataSource) && (
         <StatusMenu value={plan.status} onChange={onMove} ariaLabel="Move item status" />
       )}
     </article>

@@ -1,4 +1,4 @@
-import type { HarnessApproval, HarnessRun, HarnessStageKind, HarnessTask, ItemStatus, ItemSummary } from '../../lib/types';
+import type { HarnessApproval, HarnessRun, HarnessSourceKind, HarnessStageKind, HarnessTask, ItemStatus, ItemSummary } from '../../lib/types';
 import type { HarnessState } from '../harness/harnessState';
 import { compareTasks, queueTasks, waitsFor } from '../harness/harnessState';
 import type { HxStatus } from '../harness/vocabulary';
@@ -19,11 +19,6 @@ export interface CardWork {
 	synthetic: boolean;
 }
 
-export interface HarnessJoin {
-	byItemId: Map<string, CardWork>;
-	synthetic: ItemSummary[];
-}
-
 export const syntheticItemPrefix = 'harness:';
 export const syntheticMetadataSource = 'harness';
 
@@ -39,30 +34,6 @@ export function taskJoinKey(task: Pick<HarnessTask, 'source'>): string {
 
 export function isSyntheticItem(item: Pick<ItemSummary, 'id'>): boolean {
 	return item.id.startsWith(syntheticItemPrefix);
-}
-
-export function joinHarness(items: ItemSummary[], state: HarnessState, workspaceId?: string): HarnessJoin {
-	const byItemId = new Map<string, CardWork>();
-	const synthetic: ItemSummary[] = [];
-	if (!state.loaded) return { byItemId, synthetic };
-	const itemsByKey = new Map<string, ItemSummary>();
-	for (const item of items) {
-		const key = itemJoinKey(item);
-		if (key && !itemsByKey.has(key)) itemsByKey.set(key, item);
-	}
-	for (const task of queueTasks(state.tasks)) {
-		if (workspaceId && task.workspaceId !== workspaceId) continue;
-		const item = itemsByKey.get(taskJoinKey(task));
-		if (item) {
-			if (!byItemId.has(item.id)) byItemId.set(item.id, cardWork(task, state, false));
-			continue;
-		}
-		if (isFinishedTask(task)) continue;
-		const card = syntheticItem(task);
-		synthetic.push(card);
-		byItemId.set(card.id, cardWork(task, state, true));
-	}
-	return { byItemId, synthetic };
 }
 
 export function workedBy(work: CardWork | undefined): WorkedBy {
@@ -148,9 +119,9 @@ export function retryApproval(task: HarnessTask, state: HarnessState): HarnessAp
 	return Object.values(state.approvals).find((approval) => approval.taskId === task.id && approval.state === 'requested' && approval.gate === 'resume');
 }
 
-export interface TaskCard {
+export interface BoardCard {
 	item: ItemSummary;
-	work: CardWork;
+	work?: CardWork;
 }
 
 export function taskColumn(task: HarnessTask, run?: HarnessRun): ItemStatus {
@@ -165,24 +136,49 @@ export function taskColumn(task: HarnessTask, run?: HarnessRun): ItemStatus {
 	}
 }
 
-export function taskCards(items: ItemSummary[], state: HarnessState, workspaceId?: string): TaskCard[] {
-	if (!state.loaded) return [];
+// A run is active from the moment its task starts until it passes, fails or stops. While it is, the harness owns the
+// card's column.
+export function hasActiveRun(task: HarnessTask, run?: HarnessRun): boolean {
+	if (isFinishedTask(task) || task.state === 'cancelled') return false;
+	if (task.state === 'running' || (task.state === 'ranked' && task.startRequested)) return true;
+	return run?.state === 'running' || run?.state === 'blocked';
+}
+
+// boardCards gives each key one card: the plan, the ticket and the run that share it. The column is the run's stage
+// while a run is active, else the plan's status, else the ticket's place in the queue.
+export function boardCards(items: ItemSummary[], state: HarnessState, workspaceId?: string): BoardCard[] {
 	const itemsByKey = new Map<string, ItemSummary>();
 	for (const item of items) {
 		const key = itemJoinKey(item);
 		if (key && !itemsByKey.has(key)) itemsByKey.set(key, item);
 	}
 	const taken = new Set<string>();
-	const cards: TaskCard[] = [];
-	for (const task of queueTasks(state.tasks, { includeFinished: true })) {
-		if (workspaceId && task.workspaceId !== workspaceId) continue;
-		if (task.state === 'dismissed' || task.state === 'stale') continue;
-		const holder = itemsByKey.get(taskJoinKey(task));
-		const item = holder && !taken.has(holder.id) ? holder : undefined;
-		if (item) taken.add(item.id);
-		const work = cardWork(task, state, !item);
-		const status = taskColumn(task, work.run);
-		cards.push({ item: { ...(item ?? syntheticItem(task)), status, editable: false }, work });
+	const cards: BoardCard[] = [];
+	if (state.loaded) {
+		for (const task of queueTasks(state.tasks, { includeFinished: true })) {
+			if (workspaceId && task.workspaceId !== workspaceId) continue;
+			if (task.state === 'dismissed' || task.state === 'stale') continue;
+			const holder = itemsByKey.get(taskJoinKey(task));
+			const plan = holder && !taken.has(holder.id) ? holder : undefined;
+			if (plan) taken.add(plan.id);
+			const work = cardWork(task, state, !plan);
+			if (plan) {
+				cards.push({ item: hasActiveRun(task, work.run) ? { ...plan, status: taskColumn(task, work.run) } : plan, work });
+				continue;
+			}
+			cards.push({ item: { ...syntheticItem(task), status: taskColumn(task, work.run) }, work });
+		}
+	}
+	for (const item of items) {
+		if (!taken.has(item.id)) cards.push({ item });
 	}
 	return cards;
 }
+
+// A card moves by hand only when no run is active and its plan is on the checkout.
+export function movableByHand(card: BoardCard): boolean {
+	if (isSyntheticItem(card.item) || card.item.sourceMode === 'snapshot') return false;
+	return !card.work || !hasActiveRun(card.work.task, card.work.run);
+}
+
+export const ticketLabels: Record<HarnessSourceKind, string> = { jira: 'Jira ticket', local: 'Local folder ticket', github: 'GitHub issue', bitbucket: 'Bitbucket issue' };

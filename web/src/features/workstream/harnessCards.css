@@ -454,3 +454,27 @@ button.card-kind-key:focus-visible {
 	color: var(--button-accent);
 	text-decoration: underline;
 }
+
+/* A plan read from another branch names it. A plan status the board does not know warns. */
+.plan-card-branch,
+.plan-card-warning {
+	justify-self: start;
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	max-width: 100%;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-size: 12px;
+}
+
+.plan-card-branch {
+	color: var(--muted);
+	font-family: var(--mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+}
+
+.plan-card-warning {
+	color: var(--hx-waiting);
+	font-weight: 600;
+}

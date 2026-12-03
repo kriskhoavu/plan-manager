@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"kode-stream/internal/common/models"
@@ -14,6 +15,7 @@ import (
 type itemFacts struct {
 	scope, identifier, title, owner, description string
 	status                                       models.ItemStatus
+	unknownStatus                                string
 	tags                                         []string
 	documents                                    []models.ItemDocument
 	metadata                                     map[string]any
@@ -46,6 +48,7 @@ func (s *Scanner) parseItem(request ScanRequest, reader SourceReader, branch, sc
 		Identifier:       facts.identifier,
 		Title:            facts.title,
 		Status:           facts.status,
+		UnknownStatus:    facts.unknownStatus,
 		Owner:            facts.owner,
 		Author:           author,
 		Tags:             facts.tags,
@@ -90,7 +93,10 @@ func (f *itemFacts) readPlan(reader SourceReader, itemRoot, relItemPath string) 
 		f.title = parsed.Plan.Title
 	}
 	f.owner = parsed.Plan.Owner
-	f.status = NormalizeStatus(parsed.Plan.Status)
+	var known bool
+	if f.status, known = ParseStatus(parsed.Plan.Status); !known {
+		f.unknownStatus = strings.TrimSpace(parsed.Plan.Status)
+	}
 	if parsed.Plan.Tags != nil {
 		f.tags = parsed.Plan.Tags
 	}

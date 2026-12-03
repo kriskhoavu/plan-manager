@@ -22,6 +22,8 @@ export interface ItemSummary {
   metadataSource: string;
   itemPath?: string;
 	metadataRevision?: string;
+  // The plan's status as written when the board does not know it. The card shows in Draft with a warning.
+  unknownStatus?: string;
 }
 
 export interface ItemDocument {

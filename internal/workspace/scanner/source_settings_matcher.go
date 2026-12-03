@@ -65,7 +65,10 @@ func applySourceStructureSettings(detail *models.ItemDetail, card models.SourceS
 		detail.Title = title
 	}
 	if status := strings.TrimSpace(renderSettingsTemplate(fields.Status, captures)); status != "" {
-		detail.Status = NormalizeStatus(status)
+		var known bool
+		if detail.Status, known = ParseStatus(status); !known {
+			detail.UnknownStatus = status
+		}
 	}
 	if owner := strings.TrimSpace(renderSettingsTemplate(fields.Owner, captures)); owner != "" {
 		detail.Owner = owner

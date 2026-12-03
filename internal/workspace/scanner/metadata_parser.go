@@ -45,20 +45,29 @@ func isMissingPlanYAMLError(err error) bool {
 }
 
 func NormalizeStatus(raw string) models.ItemStatus {
+	status, _ := ParseStatus(raw)
+	return status
+}
+
+// ParseStatus maps a written status to a board column. known is false for a non-empty status the board does not
+// know; it maps to Draft. An empty status is Draft and known.
+func ParseStatus(raw string) (status models.ItemStatus, known bool) {
 	s := strings.ToLower(strings.TrimSpace(raw))
 	s = strings.ReplaceAll(s, "-", "_")
 	s = strings.ReplaceAll(s, " ", "_")
 	switch s {
 	case "unsorted", "unstructured":
-		return models.StatusUnsorted
+		return models.StatusUnsorted, true
+	case "", "draft", "planned", "todo", "to_do":
+		return models.StatusDraft, true
 	case "in_progress", "progress", "doing", "active":
-		return models.StatusInProgress
+		return models.StatusInProgress, true
 	case "review", "in_review":
-		return models.StatusReview
+		return models.StatusReview, true
 	case "done", "complete", "completed", "closed":
-		return models.StatusDone
+		return models.StatusDone, true
 	default:
-		return models.StatusDraft
+		return models.StatusDraft, false
 	}
 }
 

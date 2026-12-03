@@ -3,26 +3,28 @@ package models
 import "time"
 
 type ItemSummary struct {
-	ID               string     `json:"id" yaml:"id"`
-	WorkspaceID      string     `json:"workspaceId" yaml:"workspaceId"`
-	WorkspaceName    string     `json:"workspaceName" yaml:"workspaceName"`
-	Branch           string     `json:"branch" yaml:"branch"`
-	BranchRef        string     `json:"branchRef,omitempty" yaml:"branchRef,omitempty"`
-	Commit           string     `json:"commit,omitempty" yaml:"commit,omitempty"`
-	SourceMode       string     `json:"sourceMode,omitempty" yaml:"sourceMode,omitempty"`
-	Editable         bool       `json:"editable" yaml:"editable"`
-	Scope            string     `json:"scope" yaml:"scope"`
-	Identifier       string     `json:"identifier" yaml:"identifier"`
-	Title            string     `json:"title" yaml:"title"`
-	Status           ItemStatus `json:"status" yaml:"status"`
-	Owner            string     `json:"owner,omitempty" yaml:"owner,omitempty"`
-	Author           string     `json:"author,omitempty" yaml:"author,omitempty"`
-	Tags             []string   `json:"tags" yaml:"tags"`
-	UpdatedAt        time.Time  `json:"updatedAt,omitempty" yaml:"updatedAt,omitempty"`
-	Description      string     `json:"description,omitempty" yaml:"description,omitempty"`
-	MetadataSource   string     `json:"metadataSource" yaml:"metadataSource"`
-	ItemPath         string     `json:"itemPath,omitempty" yaml:"itemPath,omitempty"`
-	MetadataRevision string     `json:"metadataRevision,omitempty" yaml:"metadataRevision,omitempty"`
+	ID            string     `json:"id" yaml:"id"`
+	WorkspaceID   string     `json:"workspaceId" yaml:"workspaceId"`
+	WorkspaceName string     `json:"workspaceName" yaml:"workspaceName"`
+	Branch        string     `json:"branch" yaml:"branch"`
+	BranchRef     string     `json:"branchRef,omitempty" yaml:"branchRef,omitempty"`
+	Commit        string     `json:"commit,omitempty" yaml:"commit,omitempty"`
+	SourceMode    string     `json:"sourceMode,omitempty" yaml:"sourceMode,omitempty"`
+	Editable      bool       `json:"editable" yaml:"editable"`
+	Scope         string     `json:"scope" yaml:"scope"`
+	Identifier    string     `json:"identifier" yaml:"identifier"`
+	Title         string     `json:"title" yaml:"title"`
+	Status        ItemStatus `json:"status" yaml:"status"`
+	// UnknownStatus is the status as written when the board does not know it. The item then shows in Draft.
+	UnknownStatus    string    `json:"unknownStatus,omitempty" yaml:"unknownStatus,omitempty"`
+	Owner            string    `json:"owner,omitempty" yaml:"owner,omitempty"`
+	Author           string    `json:"author,omitempty" yaml:"author,omitempty"`
+	Tags             []string  `json:"tags" yaml:"tags"`
+	UpdatedAt        time.Time `json:"updatedAt,omitempty" yaml:"updatedAt,omitempty"`
+	Description      string    `json:"description,omitempty" yaml:"description,omitempty"`
+	MetadataSource   string    `json:"metadataSource" yaml:"metadataSource"`
+	ItemPath         string    `json:"itemPath,omitempty" yaml:"itemPath,omitempty"`
+	MetadataRevision string    `json:"metadataRevision,omitempty" yaml:"metadataRevision,omitempty"`
 }
 
 type ItemDetail struct {

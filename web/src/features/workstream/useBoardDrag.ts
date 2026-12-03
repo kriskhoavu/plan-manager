@@ -6,8 +6,9 @@ import { taskStartColumn } from './boardPreferences';
 
 const DRAG_CLICK_SUPPRESSION_MS = 350;
 
-export function useBoardDrag({ tasksShown, canDragPlan, startableTask, onStartTask, onMovePlan }: {
-	tasksShown: boolean;
+// A card with an unstarted task drags from To do to Draft, which starts it. A card the board may move by hand drags
+// to any column, which writes its plan's status.
+export function useBoardDrag({ canDragPlan, startableTask, onStartTask, onMovePlan }: {
 	canDragPlan: (itemId: string) => boolean;
 	startableTask: (itemId: string) => HarnessTask | undefined;
 	onStartTask: (task: HarnessTask) => void;
@@ -15,11 +16,13 @@ export function useBoardDrag({ tasksShown, canDragPlan, startableTask, onStartTa
 }) {
 	const [activeItemId, setActiveItemId] = useState('');
 	const [dragTargetStatus, setDragTargetStatus] = useState<ItemStatus | ''>('');
+	const [startDrag, setStartDrag] = useState(false);
 	const suppressPreviewRef = useRef<{ itemId: string; until: number } | null>(null);
 
 	const onCardDragStart = (event: DragEvent<HTMLElement>, itemId: string) => {
-		const draggable = tasksShown ? Boolean(startableTask(itemId)) : canDragPlan(itemId);
-		if (!draggable) { event.preventDefault(); return; }
+		const starts = Boolean(startableTask(itemId));
+		if (!starts && !canDragPlan(itemId)) { event.preventDefault(); return; }
+		setStartDrag(starts);
 		event.dataTransfer.effectAllowed = 'move';
 		event.dataTransfer.setData('text/plain', itemId);
 		setActiveItemId(itemId);
@@ -30,10 +33,11 @@ export function useBoardDrag({ tasksShown, canDragPlan, startableTask, onStartTa
 		suppressPreviewRef.current = { itemId, until: window.performance.now() + DRAG_CLICK_SUPPRESSION_MS };
 		setActiveItemId('');
 		setDragTargetStatus('');
+		setStartDrag(false);
 	};
 
 	const onColumnDragOver = (event: DragEvent<HTMLElement>, status: ItemStatus) => {
-		if (!activeItemId || !isDropStatus(status) || (tasksShown && status !== taskStartColumn)) return;
+		if (!activeItemId || !isDropStatus(status) || (startDrag && status !== taskStartColumn)) return;
 		event.preventDefault();
 		event.dataTransfer.dropEffect = 'move';
 		if (dragTargetStatus !== status) setDragTargetStatus(status);
@@ -46,7 +50,7 @@ export function useBoardDrag({ tasksShown, canDragPlan, startableTask, onStartTa
 	const onColumnDrop = (event: DragEvent<HTMLElement>, status: ItemStatus) => {
 		const itemId = event.dataTransfer.getData('text/plain') || activeItemId;
 		if (!itemId || !isDropStatus(status)) return;
-		if (tasksShown) {
+		if (startableTask(itemId)) {
 			const task = status === taskStartColumn ? startableTask(itemId) : undefined;
 			if (!task) return;
 			event.preventDefault();

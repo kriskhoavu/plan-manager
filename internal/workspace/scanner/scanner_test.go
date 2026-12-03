@@ -46,6 +46,14 @@ func TestNormalizeStatus(t *testing.T) {
 	}
 }
 
+func TestParseStatusFlagsAStatusTheBoardDoesNotKnow(t *testing.T) {
+	for input, wantKnown := range map[string]bool{"": true, "draft": true, "in progress": true, "Done": true, "unsorted": true, "blocked": false, "Ideas": false} {
+		if _, known := ParseStatus(input); known != wantKnown {
+			t.Errorf("ParseStatus(%q) known = %v, want %v", input, known, wantKnown)
+		}
+	}
+}
+
 func TestFallbackDocumentsTreatsSolutionFolderAsDesign(t *testing.T) {
 	root := t.TempDir()
 	writeTestFile(t, root, "README.md", "# Test\n")

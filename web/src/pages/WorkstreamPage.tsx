@@ -15,7 +15,7 @@ import { type AgentFocus } from '../features/workstream/AgentsPanel';
 import { plainError } from '../features/harness/useHarness';
 import { useItemSessions } from '../features/workstream/useItemSessions';
 import { useBoardHarness } from '../features/workstream/useBoardHarness';
-import { isSyntheticItem, joinHarness, queueOrder, taskCards, tasksForWorkspace, workedBy, workedByLabels } from '../features/workstream/harnessJoin';
+import { boardCards, isSyntheticItem, movableByHand, queueOrder, tasksForWorkspace, workedBy, workedByLabels } from '../features/workstream/harnessJoin';
 import { PlanListView } from '../features/workstream/PlanListView';
 import { ViewSwitcher } from '../components/ViewSwitcher';
 import { NeedsYouStrip } from '../features/workstream/NeedsYouStrip';
@@ -38,7 +38,7 @@ import { type NewWorkItemDraft } from '../features/workstream/newWorkItem';
 import { useBoardView } from '../features/workstream/useBoardView';
 import { useWorkstreamCheckout } from '../features/workstream/useWorkstreamCheckout';
 import { useWorkspaceGitInfo } from '../features/workstream/useWorkspaceGitInfo';
-import { boardKinds, boardLayouts, taskColumnLabels, taskStartColumn } from '../features/workstream/boardPreferences';
+import { boardLayouts, columnLabels, taskStartColumn } from '../features/workstream/boardPreferences';
 import { unique } from '../features/workstream/workstreamUtils';
 import { WorkstreamColumn } from '../features/workstream/WorkstreamColumn';
 import { PlanCard } from '../features/workstream/PlanCard';
@@ -72,35 +72,34 @@ export function WorkstreamPage({ workspace, refreshKey, visibleStatuses = status
   const { byItem: itemAgents, reload: reloadItemAgents } = useItemSessions(workspace?.id, selectedBranch);
   const harness = useBoardHarness();
   const harnessOn = Boolean(harness.state.loaded && harness.state.status?.enabled && harness.state.status.storageSupported);
-  const harnessJoin = useMemo(() => joinHarness(items, harness.state, workspace?.id), [items, harness.state, workspace?.id]);
-  const { setBoardKind, shownKind, shownLayout, setLayout } = useBoardView(harnessOn);
-  const tasksShown = shownKind === 'tasks';
-  const boardTaskCards = useMemo(() => taskCards(items, harness.state, workspace?.id), [items, harness.state, workspace?.id]);
-  const taskWorkById = useMemo(() => new Map(boardTaskCards.map((card) => [card.item.id, card.work])), [boardTaskCards]);
-  const boardItems = useMemo(() => tasksShown ? boardTaskCards.map((card) => card.item) : items, [tasksShown, boardTaskCards, items]);
-  const workOf = useCallback((id: string) => (tasksShown ? taskWorkById.get(id) : undefined) ?? harnessJoin.byItemId.get(id), [tasksShown, taskWorkById, harnessJoin]);
-  const workedByOf = useCallback((item: ItemSummary) => workedBy(harnessJoin.byItemId.get(item.id)), [harnessJoin]);
+  const { layout: shownLayout, setLayout } = useBoardView();
+  // With the harness off, the board holds plans only.
+  const cards = useMemo(() => boardCards(items, harnessOn ? harness.state : { ...harness.state, loaded: false }, workspace?.id), [items, harnessOn, harness.state, workspace?.id]);
+  const cardById = useMemo(() => new Map(cards.map((card) => [card.item.id, card])), [cards]);
+  const boardItems = useMemo(() => cards.map((card) => card.item), [cards]);
+  const workOf = useCallback((id: string) => cardById.get(id)?.work, [cardById]);
+  const movable = useCallback((id: string) => { const card = cardById.get(id); return Boolean(card && movableByHand(card)); }, [cardById]);
+  const workedByOf = useCallback((item: ItemSummary) => workedBy(cardById.get(item.id)?.work), [cardById]);
   const boardTasks = useMemo(() => tasksForWorkspace(harness.state, workspace?.id), [harness.state, workspace?.id]);
   const finishedTasks = useMemo(() => tasksForWorkspace(harness.state, workspace?.id, { finished: true }), [harness.state, workspace?.id]);
   const taskActions = useTaskActions(harness);
   const startableTask = useCallback((id: string) => {
-    if (!tasksShown) return undefined;
-    const work = taskWorkById.get(id);
-    const card = boardTaskCards.find((candidate) => candidate.item.id === id);
-    return work && card?.item.status === 'unsorted' && canStartTask(work.task) && !startPending(work.task) && !taskActions.pendingIds.has(work.task.id) ? work.task : undefined;
-  }, [tasksShown, taskWorkById, boardTaskCards, taskActions.pendingIds]);
+    const card = cardById.get(id);
+    const work = card?.work;
+    return work && card.item.status === 'unsorted' && canStartTask(work.task) && !startPending(work.task) && !taskActions.pendingIds.has(work.task.id) ? work.task : undefined;
+  }, [cardById, taskActions.pendingIds]);
   const [taskDrawer, setTaskDrawer] = useState<{ taskId: string; tab: HarnessRunTabId } | undefined>();
   const [runDialogItemId, setRunDialogItemId] = useState('');
   const runDialogItem = runDialogItemId ? boardItems.find((item) => item.id === runDialogItemId) : undefined;
   const openTask = useCallback((task: HarnessTask) => {
-    const itemId = Array.from(harnessJoin.byItemId.entries()).find(([, work]) => work.task.id === task.id)?.[0];
+    const itemId = cards.find((card) => card.work?.task.id === task.id)?.item.id;
     if (itemId && !isSyntheticItem({ id: itemId })) {
       setDrawerPlanId(itemId);
       setDrawerAgent(undefined);
       return;
     }
     setTaskDrawer({ taskId: task.id, tab: task.runId ? 'plan' : 'ticket' });
-  }, [harnessJoin]);
+  }, [cards]);
   const [sourceItemsOpen, setSourceItemsOpen] = useState(false);
   const [harnessSettingsOpen, setHarnessSettingsOpen] = useState(false);
 	const harnessSettingsDialog = useModalDialog(() => { setHarnessSettingsOpen(false); void harness.refresh(); }, true, harnessSettingsOpen);
@@ -129,8 +128,9 @@ export function WorkstreamPage({ workspace, refreshKey, visibleStatuses = status
   }, [createdItemId]);
 
   const sourceOptions = useMemo(() => sourceFacetOptions(items, workspace), [items, workspace]);
-  const filteredPlans = useMemo(() => filterPlans(boardItems, tasksShown ? { ...filters, workedBy: [] } : filters, text, workspace, workedByOf), [boardItems, tasksShown, filters, text, workspace, workedByOf]);
-  const shownTaskIds = useMemo(() => new Set(filteredPlans.map((item) => taskWorkById.get(item.id)?.task.id).filter(Boolean)), [filteredPlans, taskWorkById]);
+  const filteredPlans = useMemo(() => filterPlans(boardItems, filters, text, workspace, workedByOf), [boardItems, filters, text, workspace, workedByOf]);
+  const shownTaskIds = useMemo(() => new Set(filteredPlans.map((item) => workOf(item.id)?.task.id).filter(Boolean)), [filteredPlans, workOf]);
+  const shownPlansWithoutTask = useMemo(() => filteredPlans.filter((item) => !workOf(item.id)), [filteredPlans, workOf]);
   const services = useMemo(() => unique(items.map((plan) => plan.scope || 'Unknown')), [items]);
   const currentBranch = branchContext?.currentCheckoutBranch || workspaceGitStatus?.branch || workspaceBranchCurrent || workspace?.baselineBranch || 'No branch';
   const branchOptions = useMemo(() => unique([
@@ -145,7 +145,7 @@ export function WorkstreamPage({ workspace, refreshKey, visibleStatuses = status
     { key: 'scopes', title: 'Service', options: services.map((scope) => ({ value: scope, label: scope })) },
     { key: 'statuses', title: 'Status', options: statusOrder.map((item) => ({ value: item, label: statusLabels[item] })) },
     { key: 'authors', title: 'Authors', options: authors.map((author) => ({ value: author, label: author })) },
-    ...(harnessOn && !tasksShown ? [{ key: 'workedBy' as const, title: 'Worked by', options: (['harness', 'hand'] as const).map((value) => ({ value, label: workedByLabels[value] })) }] : [])
+    ...(harnessOn ? [{ key: 'workedBy' as const, title: 'Worked by', options: (['harness', 'hand'] as const).map((value) => ({ value, label: workedByLabels[value] })) }] : [])
   ];
   const activeFilterCount = filters.sources.length
     + filters.scopes.length
@@ -160,10 +160,10 @@ export function WorkstreamPage({ workspace, refreshKey, visibleStatuses = status
   }, [visibleStatuses]);
   const boardStyle = useMemo(() => ({
     gridTemplateColumns: displayedStatuses
-      // Both boards put a narrow configure column after the first one.
-      .flatMap((status) => status === 'unsorted' && (!tasksShown || workspace) ? ['minmax(200px, 1fr)', '44px'] : ['minmax(200px, 1fr)'])
+      // A narrow configure column follows To do.
+      .flatMap((status) => status === 'unsorted' ? ['minmax(200px, 1fr)', '44px'] : ['minmax(200px, 1fr)'])
       .join(' ')
-  }) as CSSProperties, [displayedStatuses, tasksShown, workspace]);
+  }) as CSSProperties, [displayedStatuses]);
   const grouped = useMemo(() => {
     const map = new Map<ItemStatus, ItemSummary[]>();
     displayedStatuses.forEach((item) => map.set(item, []));
@@ -183,8 +183,7 @@ export function WorkstreamPage({ workspace, refreshKey, visibleStatuses = status
     return Array.from(unsortedSources)[0] ?? sourcesShownIn(workspace, 'workstream')[0] ?? '';
   }, [items, workspace]);
   const drag = useBoardDrag({
-    tasksShown,
-    canDragPlan: (itemId) => { const item = items.find((candidate) => candidate.id === itemId); return Boolean(item && isItemDraggable(item) && !pendingItemIds.has(itemId)); },
+    canDragPlan: (itemId) => { const item = items.find((candidate) => candidate.id === itemId); return Boolean(item && movable(itemId) && isItemDraggable(item) && !pendingItemIds.has(itemId)); },
     startableTask,
     onStartTask: (task) => taskActions.start(task),
     onMovePlan: (itemId, status) => void moveItem(itemId, status)
@@ -196,7 +195,7 @@ export function WorkstreamPage({ workspace, refreshKey, visibleStatuses = status
     if (!workspace) return;
 		const { controller, active, finish } = checkout.begin();
 		const workspaceID = workspace.id;
-    const pollScouts = tasksShown && harnessOn ? harness.client.pollScouts : undefined;
+    const pollScouts = harnessOn ? harness.client.pollScouts : undefined;
     setScanState(pollScouts ? 'Checking Jira' : 'Refreshing');
     try {
       const [result, polled] = await Promise.all([
@@ -224,14 +223,13 @@ export function WorkstreamPage({ workspace, refreshKey, visibleStatuses = status
   const showCreatedItem = (item: ItemSummary) => {
     checkout.rememberCreated(item);
     setCreatedItemId(item.id);
-    if (tasksShown) setBoardKind('plans');
     setNewItemSeed(undefined);
     void Promise.resolve(onWorkspacesChanged()).then(() => reloadPlans({ silent: true }));
   };
 
   const moveItem = async (itemId: string, status: ItemStatus) => {
     const item = items.find((candidate) => candidate.id === itemId);
-    if (!item || !isItemDraggable(item) || !isDropStatus(status) || item.status === status || pendingItemIds.has(itemId)) return;
+    if (!item || !movable(itemId) || !isItemDraggable(item) || !isDropStatus(status) || item.status === status || pendingItemIds.has(itemId)) return;
 
     const previousStatus = item.status;
 		const workspaceID = workspace?.id;
@@ -292,7 +290,7 @@ export function WorkstreamPage({ workspace, refreshKey, visibleStatuses = status
     <section className="workstream-page">
       <div className="page-title workstream-title with-views">
         <h1 className="sr-only">Workstream</h1>
-        {harnessOn ? <ViewSwitcher label="Show on the board" options={boardKinds} value={shownKind} onChange={setBoardKind} /> : <span />}
+        <span />
         {workspace && (
           <div className="workspace-context" aria-label="Workspace context">
             <BranchCheckoutPicker workspaceId={workspace.id} currentCheckoutBranch={currentBranch} branches={branchOptions} gitStatus={workspaceGitStatus} ariaLabel="Select checkout branch" listboxLabel="Checkout branches" onSwitched={async () => { await checkout.loadCheckout(true); await onWorkspacesChanged(); }} />
@@ -312,6 +310,11 @@ export function WorkstreamPage({ workspace, refreshKey, visibleStatuses = status
           <button className="secondary" onClick={scan}>
             <RotateCw size={16} /> Refresh
           </button>
+          {harnessOn && workspace && (
+            <button className="secondary" type="button" onClick={() => setHarnessSettingsOpen(true)} title="Configure AI and harness">
+              <Bot size={16} /> AI & harness
+            </button>
+          )}
           <button className="primary" onClick={() => setNewItemSeed({})}>
             + New Work Item
           </button>
@@ -353,15 +356,15 @@ export function WorkstreamPage({ workspace, refreshKey, visibleStatuses = status
       </div>
       <SelectedFilters facets={facetConfig} filters={filters} onRemove={toggleFilter} />
       <div className="filter-summary">
-        <span>{filteredPlans.length} of {boardItems.length} {tasksShown ? 'tasks' : 'items'}</span>
+        <span>{filteredPlans.length} of {boardItems.length} items</span>
         {activeFilterCount > 0 && <span>{activeFilterCount} active filters</span>}
       </div>
       {error && <p className="error" role="alert">{error}</p>}
       {harnessOn && <NeedsYouStrip state={harness.state} onApprove={harness.approve} onReject={harness.reject} onOpenTask={openTask} />}
-      {tasksShown && shownLayout === 'list' && <QueueView tasks={boardTasks.filter((task) => shownTaskIds.has(task.id))} finished={finishedTasks.filter((task) => shownTaskIds.has(task.id))} harness={harness} onOpenTask={openTask} />}
-      {!tasksShown && shownLayout === 'list' && (
+      {harnessOn && shownLayout === 'list' && <QueueView tasks={boardTasks.filter((task) => shownTaskIds.has(task.id))} finished={finishedTasks.filter((task) => shownTaskIds.has(task.id))} harness={harness} onOpenTask={openTask} />}
+      {shownLayout === 'list' && (!harnessOn || shownPlansWithoutTask.length > 0) && (
         <PlanListView
-          items={filteredPlans}
+          items={harnessOn ? shownPlansWithoutTask : filteredPlans}
           workspace={workspace}
           loading={loading}
           pendingIds={pendingItemIds}
@@ -372,27 +375,28 @@ export function WorkstreamPage({ workspace, refreshKey, visibleStatuses = status
           onOpen={(item) => onOpenPlan(item.id)}
           onMove={(item, status) => void moveItem(item.id, status)}
           onOpenAgent={(item, focus) => { setDrawerPlanId(item.id); setDrawerAgent(focus); }}
-          onRunWithHarness={harnessOn ? (item) => { if (!harnessJoin.byItemId.has(item.id)) setRunDialogItemId(item.id); } : undefined}
+          isMovable={movable}
+          onRunWithHarness={harnessOn ? (item) => { if (!workOf(item.id)) setRunDialogItemId(item.id); } : undefined}
         />
       )}
       {runDialogItem && <RunWithHarnessDialog item={runDialogItem} workspace={workspace} harness={harness} onClose={() => setRunDialogItemId('')} onStarted={() => { setRunDialogItemId(''); void harness.refresh(); }} />}
       {taskDrawer && (
         <RunDrawer state={harness.state} client={harness.client} taskId={taskDrawer.taskId} tab={taskDrawer.tab} queue={queueOrder(harness.state, workspace?.id)} onTabChange={(tab) => setTaskDrawer({ ...taskDrawer, tab })} onClose={() => setTaskDrawer(undefined)} onOpenDetails={onOpenHarnessRun} onCancel={harness.cancelRun} loadRun={harness.loadRun} onApprove={harness.approve} onReject={harness.reject} onPin={taskActions.pin} onMove={taskActions.move} onStart={taskActions.start} onReset={harness.resetTask} onRemove={(task) => harness.removeTask(task).then(() => setTaskDrawer(undefined))} onSetQuestions={harness.setQuestions} askDefault={harness.state.status?.askQuestions ?? true} />
       )}
-      {shownLayout === 'board' && <div className={tasksShown ? 'workstream-board task-board' : 'workstream-board'} style={boardStyle} aria-busy={loading}>
+      {shownLayout === 'board' && <div className="workstream-board" style={boardStyle} aria-busy={loading}>
         {displayedStatuses.map((column) => (
           <Fragment key={column}>
             <WorkstreamColumn
               status={column}
               itemCount={grouped.get(column)?.length ?? 0}
               loading={loading}
-              label={tasksShown ? taskColumnLabels[column] : undefined}
-              dragActive={Boolean(activeItem) && (!tasksShown || column === taskStartColumn)}
+              label={columnLabels[column]}
+              dragActive={activeItem !== undefined && (!startableTask(activeItem.id) || column === taskStartColumn)}
               dragTargetStatus={drag.dragTargetStatus}
               onDragOver={drag.onColumnDragOver}
               onDragLeave={drag.onColumnDragLeave}
               onDrop={drag.onColumnDrop}
-              onCreate={column === 'unsorted' || tasksShown ? undefined : () => {
+              onCreate={column === 'unsorted' ? undefined : () => {
                 setNewItemSeed({ status: column, source: sourcesShownIn(workspace, 'workstream')[0] ?? '' });
               }}
             >
@@ -414,9 +418,9 @@ export function WorkstreamPage({ workspace, refreshKey, visibleStatuses = status
                   agents={itemAgents.get(plan.id)}
                   work={workOf(plan.id)}
                   harnessOn={harnessOn}
-                  autoStatus={tasksShown}
+                  movable={movable(plan.id)}
                   startable={Boolean(startableTask(plan.id))}
-                  onRunWithHarness={harnessOn && !tasksShown && !harnessJoin.byItemId.has(plan.id) ? () => setRunDialogItemId(plan.id) : undefined}
+                  onRunWithHarness={harnessOn && !workOf(plan.id) ? () => setRunDialogItemId(plan.id) : undefined}
                   onOpenTask={isSyntheticItem(plan) && workOf(plan.id) ? () => openTask(workOf(plan.id)!.task) : undefined}
                   onOpenAgent={(focus) => {
                     setDrawerPlanId(plan.id);
@@ -427,15 +431,7 @@ export function WorkstreamPage({ workspace, refreshKey, visibleStatuses = status
                 />
               ))}
             </WorkstreamColumn>
-            {column === 'unsorted' && tasksShown && workspace && (
-              <button className="workstream-separator" type="button" onClick={() => setHarnessSettingsOpen(true)} title="Configure AI and harness">
-                <span className="separator-arrow">▶</span>
-                <span className="separator-count">{grouped.get('unsorted')?.length ?? 0}</span>
-                <span className="separator-label">Configure AI & harness</span>
-                <Bot size={15} />
-              </button>
-            )}
-            {column === 'unsorted' && !tasksShown && (
+            {column === 'unsorted' && (
               <button className="workstream-separator" type="button" onClick={() => void openSourceItemsDialog()} title="Configure source items">
                 <span className="separator-arrow">▶</span>
                 <span className="separator-count">{grouped.get('unsorted')?.length ?? 0}</span>
@@ -455,7 +451,7 @@ export function WorkstreamPage({ workspace, refreshKey, visibleStatuses = status
           agentFocus={drawerAgent}
           onAgentFocus={setDrawerAgent}
           onAgentsChanged={reloadItemAgents}
-          work={harnessJoin.byItemId.get(drawerPlanId)}
+          work={workOf(drawerPlanId)}
           harness={harness}
           onRunWithHarness={harnessOn ? () => setRunDialogItemId(drawerPlanId) : undefined}
           onClose={() => { setDrawerPlanId(''); setDrawerAgent(undefined); }}
