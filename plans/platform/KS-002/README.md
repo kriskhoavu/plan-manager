@@ -72,10 +72,12 @@ fetches its own.
 
 ### Checking the image
 
-`make image-check` builds the image and runs, as uid 10001, `kode-stream --version`, `claude --version`,
-`codex --version`, `node --version`, `git --version`, `bash -c true` and a write to `$HOME`. It runs once with the
-default base and once with a JDK base, which also runs `java -version`. It is not part of `make verify`, because it needs
-Docker and takes minutes.
+`make image-check` builds the image and runs, as uid 10001, `kode-stream` (its usage text: the binary has no version
+flag), `claude --version`, `codex --version`, `node --version`, `git --version`, `bash -c true` and a write to `$HOME`.
+It runs once with the default base and once with a JDK base, which also runs `java -version`. It builds `linux/amd64`
+always and probes the host's native platform only: Claude Code's native binary hangs under QEMU. On an arm64 host the
+amd64 build is checked to build, and `fen-build` on an amd64 agent runs it. It is not part of `make verify`, because it
+needs Docker and takes minutes.
 
 ## Non-Goals
 

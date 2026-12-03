@@ -1,13 +1,44 @@
-FROM golang:1.25-bookworm AS go-build
+# One image for every mode: the server, Git, bash, Node and the coding CLIs. KODE_STREAM_MODE picks the mode at run
+# time. RUNTIME_BASE adds a workspace toolchain: any apt-based image, such as a JDK image.
+ARG RUNTIME_BASE=debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e
+
+FROM golang:1.25-bookworm@sha256:3b4a11519ad929d1e1d261a12cff056f0c85b735253d7d861346b9c6f8b36437 AS go-build
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
 RUN CGO_ENABLED=0 go build -o /out/kode-stream ./cmd/kode-stream
 
-FROM debian:bookworm-slim
+FROM node:24-bookworm-slim@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f AS node
+
+FROM ${RUNTIME_BASE}
+# A new CLI version is a commit, so one tag always holds the same CLIs.
+ARG CLAUDE_CODE_VERSION=2.1.335
+ARG CODEX_VERSION=0.173.0
+ARG BUILD_VERSION=dev
+ARG COMMIT_SHA=unknown
+ARG BUILD_TIMESTAMP=unknown
+LABEL org.opencontainers.image.title="kode-stream" \
+      org.opencontainers.image.version="${BUILD_VERSION}" \
+      org.opencontainers.image.revision="${COMMIT_SHA}" \
+      org.opencontainers.image.created="${BUILD_TIMESTAMP}"
 WORKDIR /app
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl git && rm -rf /var/lib/apt/lists/* && useradd --system --uid 10001 --home /app --shell /usr/sbin/nologin kode-stream && mkdir -p /var/lib/kode-stream && chown kode-stream:kode-stream /var/lib/kode-stream
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends bash ca-certificates curl git \
+ && rm -rf /var/lib/apt/lists/*
+COPY --from=node /usr/local/bin/node /usr/local/bin/node
+COPY --from=node /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/npm
+RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
+ && ln -s ../lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx \
+ && npm install --global --no-fund --no-audit \
+      "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}" "@openai/codex@${CODEX_VERSION}" \
+ && npm cache clean --force \
+ && rm -rf /root/.npm
+# Claude Code runs its tools in a shell, and both CLIs keep their state under $HOME.
+RUN groupadd --gid 10001 kode-stream \
+ && useradd --uid 10001 --gid 10001 --create-home --home-dir /home/kode-stream --shell /bin/bash kode-stream \
+ && mkdir -p /var/lib/kode-stream \
+ && chown kode-stream:kode-stream /var/lib/kode-stream
 COPY --from=go-build /out/kode-stream /app/kode-stream
 ENV KODE_STREAM_MODE=cloud
 ENV KODE_STREAM_PORT=4317

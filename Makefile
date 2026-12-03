@@ -44,7 +44,7 @@ include dev-local.mk
 
 # Verification
 
-.PHONY: build binary typecheck test race verify smoke-storage test-postgres help
+.PHONY: build binary typecheck test race verify smoke-storage test-postgres image-check help
 
 build:
 	$(NPM) run build
@@ -67,6 +67,10 @@ smoke-storage:
 
 verify: typecheck test race build
 
+# Needs Docker and takes minutes, so it is not part of verify.
+image-check:
+	scripts/image-check.sh
+
 # The Postgres suites skip without a database. Each runs in a schema of its own and drops it.
 test-postgres:
 	@test -n "$$KODE_STREAM_DATABASE_URL" || { echo 'Set KODE_STREAM_DATABASE_URL to a running Postgres.' >&2; exit 2; }
@@ -82,5 +86,6 @@ help: docker-help
 	@printf '  make test             vitest and go test\n'
 	@printf '  make smoke-storage    native start under both storage options\n'
 	@printf '  make test-postgres    the Postgres suites, against KODE_STREAM_DATABASE_URL\n'
+	@printf '  make image-check      build the image on both runtime bases, probe it on the native platform\n'
 	@printf '\n'
 	@$(MAKE) --no-print-directory stacks

@@ -16,7 +16,7 @@ C1 the image ──▶ C2 the release build ──▶ C3 docs
 
 | Phase | Name              | Repository              | Status  | Verification                       |
 |-------|-------------------|-------------------------|---------|------------------------------------|
-| C1    | The image         | Kode Stream             | Pending | `make verify`, `make image-check`  |
+| C1    | The image         | Kode Stream             | Done    | `make verify`, `make image-check`  |
 | C2    | The release build | deployment              | Pending | `make verify`                      |
 | C3    | Docs              | Kode Stream, deployment | Pending | `make verify` in each              |
 
@@ -31,18 +31,19 @@ C1 the image ──▶ C2 the release build ──▶ C3 docs
 
 ### Deliverables
 
-- [ ] The Dockerfile's runtime stage starts `FROM ${RUNTIME_BASE}`, default `debian:bookworm-slim` pinned by digest,
+- [x] The Dockerfile's runtime stage starts `FROM ${RUNTIME_BASE}`, default `debian:bookworm-slim` pinned by digest,
       and installs Git, curl and bash with `apt-get`.
-- [ ] Node 24 copied from the official `node:24-bookworm-slim` image, pinned by digest. Claude Code and Codex installed
+- [x] Node 24 copied from the official `node:24-bookworm-slim` image, pinned by digest. Claude Code and Codex installed
       with npm at `ARG CLAUDE_CODE_VERSION` and `ARG CODEX_VERSION`, the latest published when the phase runs.
-- [ ] User 10001, shell `/bin/bash`, home `/home/kode-stream`. `ENV`, `EXPOSE`, `HEALTHCHECK` and `ENTRYPOINT`
+- [x] User 10001, shell `/bin/bash`, home `/home/kode-stream`. `ENV`, `EXPOSE`, `HEALTHCHECK` and `ENTRYPOINT`
       unchanged. `BUILD_VERSION`, `COMMIT_SHA` and `BUILD_TIMESTAMP` become OCI labels.
-- [ ] `make image-check`: builds for `linux/amd64` with the default base and with a JDK 25 base, and runs each probe
-      from the README as uid 10001. It runs one `codex sandbox` command and prints whether the sandbox works, without
-      failing on it.
-- [ ] `make up STACK=local` and `make up STACK=cloud` still start. The Cloud stack keeps its fake `claude`, mounted
+- [x] `make image-check`: builds with the default base and with a JDK 25 base, for `linux/amd64` and for the host's
+      native platform, and runs each probe from the README as uid 10001 on the native build. Claude Code's native
+      binary hangs under QEMU, so an amd64 build is probed only on an amd64 host. It runs one `codex sandbox` command
+      and prints whether the sandbox works, without failing on it.
+- [x] `make up STACK=local` and `make up STACK=cloud` still start. The Cloud stack keeps its fake `claude`, mounted
       over the real one.
-- [ ] Record the image sizes and the sandbox result in the commit body.
+- [x] Record the image sizes and the sandbox result in the commit body.
 
 ## Phase C2 — The release build
 
