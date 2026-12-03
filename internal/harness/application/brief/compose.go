@@ -37,7 +37,7 @@ func writeGoal(b *strings.Builder, input Input) {
 }
 
 func writeContext(b *strings.Builder, input Input) {
-	fmt.Fprintf(b, "You work in a git worktree of %s on branch `%s`, cut from `%s`", nonEmpty(input.WorkspaceName, "the workspace"), input.Branch, nonEmpty(input.Baseline, "the baseline"))
+	fmt.Fprintf(b, "You work in a git worktree of %s on branch `%s`, cut from `%s`", nonEmpty(input.WorkspaceName, "the workspace"), input.Branch, nonEmpty(input.StartBranch, nonEmpty(input.Baseline, "the baseline")))
 	if input.BaseCommit != "" {
 		fmt.Fprintf(b, " at %s", shortCommit(input.BaseCommit))
 	}

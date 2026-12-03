@@ -42,9 +42,11 @@ EOF
 	echo "Added task $key: $tasks/$key.md"
 }
 
-# The task's draft plan, so the board's Plans view shows the task before the harness plans it.
+# The task's draft plan on feature/<key>, pushed to origin. The board shows its card before the harness plans it,
+# and the run starts from that branch and continues the plan in place.
 write_plan() {
 	local key="$1" plan="$repo/plans/platform/$1"
+	git -C "$repo" checkout --quiet -B "feature/$key" main
 	mkdir -p "$plan"
 	cat >"$plan/README.md" <<EOF
 # $key: Add a Goodbye function
@@ -74,8 +76,9 @@ plan:
 EOF
 	git -C "$repo" add "plans/platform/$key"
 	git -C "$repo" -c user.name=Sandbox -c user.email=sandbox@localhost commit --quiet -m "Plan $key"
-	git -C "$repo" push --quiet origin main
-	echo "Added plan $key: $plan"
+	git -C "$repo" push --quiet origin "feature/$key"
+	git -C "$repo" checkout --quiet main
+	echo "Added plan $key on feature/$key"
 }
 
 add_task() {
@@ -165,7 +168,7 @@ next() {
 	git -C "$repo" reset --quiet --hard origin/main
 	git -C "$repo" clean --quiet -fd
 	local branch
-	for branch in $(git -C "$repo" for-each-ref --format='%(refname:short)' refs/heads/harness/); do
+	for branch in $(git -C "$repo" for-each-ref --format='%(refname:short)' refs/heads/harness/ refs/heads/feature/); do
 		git -C "$repo" branch --quiet -D "$branch" 2>/dev/null || echo "Kept $branch: a run's worktree still uses it." >&2
 	done
 	for branch in $(git -C "$remote" for-each-ref --format='%(refname:short)' refs/heads/feature/); do

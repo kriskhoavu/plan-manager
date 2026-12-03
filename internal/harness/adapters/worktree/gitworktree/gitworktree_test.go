@@ -35,13 +35,13 @@ func TestAdapterCreatesWorktreesUnderTheRootOnHarnessBranches(t *testing.T) {
 	git(t, repo, "commit", "-q", "-m", "base")
 	adapter := New(filepath.Join(t.TempDir(), "worktrees"), appgit.New())
 	workspace := models.WorkspaceConfig{ID: "ws", Path: repo, BaselineBranch: "main"}
-	if _, err := adapter.Create(ctx, workspace, "run-1", "feature/x"); err == nil {
+	if _, err := adapter.Create(ctx, workspace, "run-1", "feature/x", ports.StartPoint{}); err == nil {
 		t.Fatal("a non-harness branch was accepted")
 	}
-	if _, err := adapter.Create(ctx, workspace, "../escape", "harness/x"); err == nil {
+	if _, err := adapter.Create(ctx, workspace, "../escape", "harness/x", ports.StartPoint{}); err == nil {
 		t.Fatal("an escaping run id was accepted")
 	}
-	worktree, err := adapter.Create(ctx, workspace, "run-1", "harness/PM-1-abc")
+	worktree, err := adapter.Create(ctx, workspace, "run-1", "harness/PM-1-abc", ports.StartPoint{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -87,7 +87,7 @@ func TestReadRunFilesReadsTheWorktreeThenTheBranch(t *testing.T) {
 	git(t, repo, "commit", "-q", "-m", "base")
 	adapter := New(filepath.Join(t.TempDir(), "worktrees"), appgit.New())
 	workspace := models.WorkspaceConfig{ID: "ws", Path: repo, BaselineBranch: "main"}
-	worktree, err := adapter.Create(ctx, workspace, "run-1", "harness/PM-1-abc")
+	worktree, err := adapter.Create(ctx, workspace, "run-1", "harness/PM-1-abc", ports.StartPoint{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -156,7 +156,7 @@ func TestRemoveDeletesTheBranchOfAWorktreeAlreadyGone(t *testing.T) {
 	git(t, repo, "commit", "-q", "-m", "base")
 	adapter := New(filepath.Join(t.TempDir(), "worktrees"), appgit.New())
 	workspace := models.WorkspaceConfig{ID: "ws", Path: repo, BaselineBranch: "main"}
-	worktree, err := adapter.Create(ctx, workspace, "run-1", "harness/PM-1-abc")
+	worktree, err := adapter.Create(ctx, workspace, "run-1", "harness/PM-1-abc", ports.StartPoint{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -187,7 +187,7 @@ func TestPushNamesTheBranchAFeatureBranchAtTheRemote(t *testing.T) {
 	git(t, repo, "push", "-q", "origin", "main")
 	adapter := New(filepath.Join(t.TempDir(), "worktrees"), appgit.New())
 	workspace := models.WorkspaceConfig{ID: "ws", Path: repo, BaselineBranch: "main"}
-	worktree, err := adapter.Create(ctx, workspace, "run-1", "harness/APP-664-4b00e6")
+	worktree, err := adapter.Create(ctx, workspace, "run-1", "harness/APP-664-4b00e6", ports.StartPoint{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -225,7 +225,7 @@ func TestChangedFilesAndFileDiffReadTheBranchOnceTheWorktreeIsGone(t *testing.T)
 	adapter := New(filepath.Join(t.TempDir(), "worktrees"), appgit.New())
 	adapter.Remote = ""
 	workspace := models.WorkspaceConfig{ID: "ws", Path: repo, BaselineBranch: "main"}
-	worktree, err := adapter.Create(ctx, workspace, "run-1", "harness/PM-1-abc")
+	worktree, err := adapter.Create(ctx, workspace, "run-1", "harness/PM-1-abc", ports.StartPoint{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -257,5 +257,46 @@ func TestChangedFilesAndFileDiffReadTheBranchOnceTheWorktreeIsGone(t *testing.T)
 	}
 	if _, _, _, err := adapter.FileDiff(ctx, workspace, worktree.Path, worktree.BaseCommit, worktree.Branch, "../etc/passwd", 1<<20); !errors.Is(err, ports.ErrNotChanged) {
 		t.Fatalf("an unchanged path err = %v", err)
+	}
+}
+
+func TestAdapterStartsAWorktreeFromAPlanBranchAndKeepsItsOwnBranch(t *testing.T) {
+	ctx := context.Background()
+	repo := t.TempDir()
+	git(t, repo, "init", "-q", "-b", "main")
+	if err := os.WriteFile(filepath.Join(repo, "a.md"), []byte("a\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	git(t, repo, "add", ".")
+	git(t, repo, "commit", "-q", "-m", "base")
+	git(t, repo, "checkout", "-q", "-b", "feature/PM-1")
+	if err := os.MkdirAll(filepath.Join(repo, "plans", "PM-1"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(repo, "plans", "PM-1", "README.md"), []byte("# PM-1\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	git(t, repo, "add", ".")
+	git(t, repo, "commit", "-q", "-m", "plan")
+	planCommit, err := appgit.New().RevParseContext(ctx, repo, "HEAD")
+	if err != nil {
+		t.Fatal(err)
+	}
+	git(t, repo, "checkout", "-q", "main")
+
+	adapter := New(filepath.Join(t.TempDir(), "worktrees"), appgit.New())
+	workspace := models.WorkspaceConfig{ID: "ws", Path: repo, BaselineBranch: "main"}
+	worktree, err := adapter.Create(ctx, workspace, "run-1", "harness/PM-1-abc", ports.StartPoint{Name: "feature/PM-1", Commit: planCommit})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if worktree.BaseCommit != planCommit || worktree.StartPoint != "feature/PM-1" || worktree.Branch != "harness/PM-1-abc" {
+		t.Fatalf("worktree = %#v, want the plan's commit on the run's own branch", worktree)
+	}
+	if _, err := os.Stat(filepath.Join(worktree.Path, "plans", "PM-1", "README.md")); err != nil {
+		t.Fatalf("the plan is not in the worktree: %v", err)
+	}
+	if _, err := adapter.Create(ctx, workspace, "run-2", "harness/PM-1-def", ports.StartPoint{Name: "feature/gone", Commit: "0123456789abcdef0123456789abcdef01234567"}); err == nil {
+		t.Fatal("a start point that is not a commit was accepted")
 	}
 }

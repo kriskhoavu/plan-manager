@@ -29,7 +29,8 @@ type RunFile struct {
 }
 
 type Worktrees interface {
-	Create(ctx context.Context, workspace models.WorkspaceConfig, runID, branch string) (Worktree, error)
+	// Create cuts the run's own branch from the start point, or from the baseline when the start point is zero.
+	Create(ctx context.Context, workspace models.WorkspaceConfig, runID, branch string, from StartPoint) (Worktree, error)
 	Remove(ctx context.Context, workspace models.WorkspaceConfig, path, branch string) error
 	Diff(ctx context.Context, path, base string) ([]DiffFile, string, error)
 	RestorePaths(ctx context.Context, path, base string, paths []string) error

@@ -36,8 +36,9 @@ The bot routes skip OAuth2Proxy and take the bearer token `local-cloud-bot-token
 curl -s -H "Authorization: Bearer local-cloud-bot-token" http://kode-stream.localhost:4318/api/harness/bot/approvals
 ```
 
-`scripts/harness-sandbox.sh next .run/cloud-sandbox` adds the next task, with a draft plan on `main`. **Refresh** on
-the board fetches the sandbox and shows the new plan.
+`scripts/harness-sandbox.sh next .run/cloud-sandbox` adds the next task, with a draft plan on `feature/SANDBOX-<n>`.
+**Refresh** on the board fetches the sandbox and shows the new plan. The run starts from that branch and continues the
+plan in place.
 
 `KODE_STREAM_KEYCLOAK_PORT` moves Keycloak off port 8081 when another stack holds it. The browser sign-in then fails,
 and the bot routes still work.

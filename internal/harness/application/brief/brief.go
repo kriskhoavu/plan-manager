@@ -32,6 +32,8 @@ type Input struct {
 	MaxRounds     int
 	Difficulty    string
 	PlanPath      string
+	StartBranch   string
+	ContinuedPlan string
 	Subtasks      []string
 	Findings      []domain.Finding
 	Requests      []domain.Finding
@@ -78,6 +80,9 @@ func isReviewer(role domain.Role) bool {
 func goal(input Input) string {
 	switch input.Role {
 	case domain.RolePlanner:
+		if input.ContinuedPlan != "" {
+			return "A plan for the issue below already exists in `" + input.ContinuedPlan + "`, on the branch this worktree starts from. Continue that plan in place: read it and the code, keep its folder and files, and update what the issue and the code now need. Do not start another plan folder. Do not implement anything.\n"
+		}
 		return "Write an implementation plan for the issue below. Follow the repository's existing plan folders: find one under `plans/` and use its shape, by default `plans/platform/" + input.Task.Key + "/` with a `plan.yaml`, a `README.md` and an `implementation-plan.md` listing phases, each with its files, one verification command and a commit subject. Do not implement anything.\n"
 	case domain.RolePlanReviewer:
 		return "Review the plan in `" + nonEmpty(input.PlanPath, "plans/") + "` for the issue below. Approve it only if a developer could implement it from the plan alone, every phase has one verification command, and nothing in it crosses a boundary the repository's AGENTS.md or CLAUDE.md sets.\n"

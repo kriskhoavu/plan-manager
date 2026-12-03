@@ -21,7 +21,7 @@ B1 plans on every branch ──▶ B2 one card ──▶ B3 item page
 | B2    | One card                 | Frontend | Done    | `make verify`                             |
 | B3    | The item page            | Frontend | Done    | `make verify`                             |
 | B4    | Configure workspace      | Both     | Done    | `make verify`                             |
-| B5    | The harness continues    | Backend  | Pending | `make verify`, a Cloud stack run          |
+| B5    | The harness continues    | Backend  | Partial | `make verify`, a Cloud stack run          |
 | B6    | Docs and wiki            | Docs     | Pending | `make verify`, both local stacks          |
 
 ## Terminology Lock
@@ -84,10 +84,10 @@ B1 plans on every branch ──▶ B2 one card ──▶ B3 item page
 
 ### Deliverables
 
-- [ ] When a run starts and the key's plan is on a branch other than the checkout, the worktree starts from that branch.
+- [x] When a run starts and the key's plan is on a branch other than the checkout, the worktree starts from that branch.
       The run still creates and pushes its own branch.
-- [ ] The Planner's brief names the existing plan folder and asks it to continue the plan in place.
-- [ ] Tests: start point with a plan on a branch, on the checkout, and with none.
+- [x] The Planner's brief names the existing plan folder and asks it to continue the plan in place.
+- [x] Tests: start point with a plan on a branch, on the checkout, and with none.
 - [ ] A Cloud stack run: a sandbox task whose plan is on `feature/<KEY>` continues that plan.
 
 ## Phase B6 — Docs and wiki

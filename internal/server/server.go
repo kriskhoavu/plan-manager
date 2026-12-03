@@ -51,6 +51,7 @@ import (
 	"kode-stream/internal/workspace"
 	"kode-stream/internal/workspace/hosted"
 	"kode-stream/internal/workspace/scanner"
+	appworkstream "kode-stream/internal/workstream"
 )
 
 //go:embed all:frontend
@@ -108,6 +109,7 @@ func NewServer(port int) (*Server, error) {
 		sessions: aiSessionService,
 		runtimes: runtimeService,
 		audit:    auditStore,
+		plans:    appworkstream.New(reg, idx, scan, git),
 	})
 	if err != nil {
 		return nil, err
@@ -163,6 +165,7 @@ type harnessWiring struct {
 	sessions *ai.Service
 	runtimes *appruntime.Service
 	audit    *audit.Recorder
+	plans    ports.Plans
 }
 
 func newHarnessService(w harnessWiring) (*harness.Service, error) {
@@ -189,6 +192,7 @@ func newHarnessService(w harnessWiring) (*harness.Service, error) {
 			return err
 		},
 		Worktrees:    harnessworktree.New(harnessConfig.WorktreeRoot, w.git),
+		Plans:        w.plans,
 		PullRequests: harnessPullRequests(w.git),
 		Audit:        w.audit,
 		Notifier:     harnessNotifier,

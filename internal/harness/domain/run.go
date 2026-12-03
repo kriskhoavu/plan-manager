@@ -23,26 +23,30 @@ type Totals struct {
 }
 
 type Run struct {
-	ID               string     `json:"id"`
-	TaskID           string     `json:"taskId"`
-	WorkspaceID      string     `json:"workspaceId"`
-	SourceKey        string     `json:"sourceKey"`
-	Title            string     `json:"title"`
-	Branch           string     `json:"branch"`
-	WorktreePath     string     `json:"worktreePath,omitempty"`
-	BaseCommit       string     `json:"baseCommit,omitempty"`
-	State            RunState   `json:"state"`
-	CurrentStageID   string     `json:"currentStageId,omitempty"`
-	CurrentStageKind StageKind  `json:"currentStageKind,omitempty"`
-	Totals           Totals     `json:"totals"`
-	PRURL            string     `json:"prUrl,omitempty"`
-	Difficulty       string     `json:"difficulty,omitempty"`
-	PlanPath         string     `json:"planPath,omitempty"`
-	FailureReason    string     `json:"failureReason,omitempty"`
-	WorktreeRemoved  bool       `json:"worktreeRemoved,omitempty"`
-	Revision         int64      `json:"revision"`
-	StartedAt        time.Time  `json:"startedAt"`
-	FinishedAt       *time.Time `json:"finishedAt,omitempty"`
+	ID               string    `json:"id"`
+	TaskID           string    `json:"taskId"`
+	WorkspaceID      string    `json:"workspaceId"`
+	SourceKey        string    `json:"sourceKey"`
+	Title            string    `json:"title"`
+	Branch           string    `json:"branch"`
+	WorktreePath     string    `json:"worktreePath,omitempty"`
+	BaseCommit       string    `json:"baseCommit,omitempty"`
+	State            RunState  `json:"state"`
+	CurrentStageID   string    `json:"currentStageId,omitempty"`
+	CurrentStageKind StageKind `json:"currentStageKind,omitempty"`
+	Totals           Totals    `json:"totals"`
+	PRURL            string    `json:"prUrl,omitempty"`
+	Difficulty       string    `json:"difficulty,omitempty"`
+	PlanPath         string    `json:"planPath,omitempty"`
+	// StartBranch is the branch the worktree started from when a plan for the key was there. Empty means the baseline.
+	StartBranch string `json:"startBranch,omitempty"`
+	// ContinuedPlan is the plan folder the run continues in place.
+	ContinuedPlan   string     `json:"continuedPlan,omitempty"`
+	FailureReason   string     `json:"failureReason,omitempty"`
+	WorktreeRemoved bool       `json:"worktreeRemoved,omitempty"`
+	Revision        int64      `json:"revision"`
+	StartedAt       time.Time  `json:"startedAt"`
+	FinishedAt      *time.Time `json:"finishedAt,omitempty"`
 }
 
 type StageKind string

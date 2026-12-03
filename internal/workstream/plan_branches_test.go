@@ -1,6 +1,7 @@
 package workstream
 
 import (
+	"context"
 	"errors"
 	"os"
 	"os/exec"
@@ -185,5 +186,43 @@ func TestBranchPatternMatchesNestedNames(t *testing.T) {
 		if got := branchPatternMatches(c.pattern, c.branch); got != c.want {
 			t.Errorf("%q ~ %q = %v, want %v", c.pattern, c.branch, got, c.want)
 		}
+	}
+}
+
+func TestPlanOnBranchFindsAKeysPlanOffTheCheckoutOnly(t *testing.T) {
+	f := newPlanBranchFixture(t)
+	commitPlanOnBranch(t, f.clone, "feature/PM-050-x", "PM-050", "Branch plan", "2026-01-01T00:00:00Z")
+	commitPlanOnBranch(t, f.clone, "feature/PM-001-again", "PM-001", "Branch copy", "2030-01-01T00:00:00Z")
+	head, err := f.git.RevParseContext(context.Background(), f.clone, "feature/PM-050-x")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	plan, found, err := f.service.PlanOnBranch(context.Background(), f.workspace.ID, "pm-050")
+	if err != nil || !found {
+		t.Fatalf("PM-050 found %v, err %v", found, err)
+	}
+	if plan.Branch != "feature/PM-050-x" || plan.Commit != head || plan.Path != "plans/platform/PM-050" {
+		t.Fatalf("plan = %+v, want feature/PM-050-x at %s", plan, head)
+	}
+	if _, found, err := f.service.PlanOnBranch(context.Background(), f.workspace.ID, "PM-001"); err != nil || found {
+		t.Fatalf("a plan on the checkout was found off it: %v, %v", found, err)
+	}
+	if _, found, err := f.service.PlanOnBranch(context.Background(), f.workspace.ID, "PM-999"); err != nil || found {
+		t.Fatalf("a key with no plan was found: %v, %v", found, err)
+	}
+}
+
+func TestPlanOnBranchSeesAPlanPushedSinceTheLastRefresh(t *testing.T) {
+	f := newPlanBranchFixture(t)
+	if _, err := f.service.LoadCheckout(f.workspace.ID, false); err != nil {
+		t.Fatal(err)
+	}
+	commitPlanOnBranch(t, f.pusher, "feature/PM-060", "PM-060", "Pushed plan", "2026-01-01T00:00:00Z")
+	workstreamGitRun(t, f.pusher, "push", "-q", "origin", "feature/PM-060")
+
+	plan, found, err := f.service.PlanOnBranch(context.Background(), f.workspace.ID, "PM-060")
+	if err != nil || !found || plan.Branch != "origin/feature/PM-060" {
+		t.Fatalf("plan = %+v, found %v, err %v", plan, found, err)
 	}
 }

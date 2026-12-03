@@ -73,7 +73,7 @@ func checkBranch(branch, baseline string) error {
 	return nil
 }
 
-func (a *Adapter) Create(ctx context.Context, workspace models.WorkspaceConfig, runID, branch string) (ports.Worktree, error) {
+func (a *Adapter) Create(ctx context.Context, workspace models.WorkspaceConfig, runID, branch string, from ports.StartPoint) (ports.Worktree, error) {
 	baseline := strings.TrimSpace(workspace.BaselineBranch)
 	if baseline == "" {
 		baseline = "main"
@@ -94,7 +94,11 @@ func (a *Adapter) Create(ctx context.Context, workspace models.WorkspaceConfig, 
 			start = a.Remote + "/" + baseline
 		}
 	}
-	base, err := a.Git.RevParseContext(ctx, workspace.Path, start)
+	revision := start
+	if from.Commit != "" {
+		start, revision = from.Name, from.Commit
+	}
+	base, err := a.Git.RevParseContext(ctx, workspace.Path, revision)
 	if err != nil {
 		return ports.Worktree{}, err
 	}

@@ -66,6 +66,7 @@ type Dependencies struct {
 	Scouts               []ports.Scout
 	Engines              []ports.Engine
 	Worktrees            ports.Worktrees
+	Plans                ports.Plans
 	PullRequests         []ports.PullRequests
 	Notifier             ports.Notifier
 	Audit                ports.Audit
@@ -92,6 +93,7 @@ type Service struct {
 	engines    map[string]ports.Engine
 	engineList []ports.Engine
 	worktrees  ports.Worktrees
+	plans      ports.Plans
 	pulls      []ports.PullRequests
 	notifier   ports.Notifier
 	audit      ports.Audit
@@ -124,7 +126,7 @@ func New(deps Dependencies) *Service {
 	}
 	service := &Service{repository: deps.Repository, workspaces: deps.Workspaces, now: func() time.Time { return now().UTC() }, config: deps.Config, feed: feed.NewBroadcaster(), reranker: deps.Reranker, transcripts: deps.Transcripts, sessions: deps.Sessions, progress: map[string]string{},
 		pollWake: make(chan struct{}, 1), sortWake: make(chan struct{}, 1), workWakes: map[string]chan struct{}{},
-		engines: map[string]ports.Engine{}, engineList: deps.Engines, worktrees: deps.Worktrees, pulls: deps.PullRequests, notifier: deps.Notifier, audit: deps.Audit, runtimeCmd: deps.RuntimeVerifyCommand, handles: map[string]agentProcess{}, busy: map[domain.RoleKey]int{}, unavailable: map[string]string{}}
+		engines: map[string]ports.Engine{}, engineList: deps.Engines, worktrees: deps.Worktrees, plans: deps.Plans, pulls: deps.PullRequests, notifier: deps.Notifier, audit: deps.Audit, runtimeCmd: deps.RuntimeVerifyCommand, handles: map[string]agentProcess{}, busy: map[domain.RoleKey]int{}, unavailable: map[string]string{}}
 	for _, name := range workLoopNames {
 		service.workWakes[name] = make(chan struct{}, 1)
 	}
