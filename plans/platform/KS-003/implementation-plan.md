@@ -18,7 +18,7 @@ R1 Cloud is headless ──▶ R2 remove agent-backed ──▶ R3 remove remote
 |-------|--------------------------|----------|---------|-------------------------------------|
 | R1    | Cloud is headless        | Backend  | Done    | `make verify`                       |
 | R2    | Remove agent-backed      | Backend  | Done    | `make verify`                       |
-| R3    | Remove remote snapshot   | Backend  | Pending | `make verify`, `make test-postgres` |
+| R3    | Remove remote snapshot   | Backend  | Done    | `make verify`, `make test-postgres` |
 | R4    | UI                       | Frontend | Pending | `make verify`                       |
 | R5    | Stack, docs and wiki     | Docs     | Pending | `make verify`, a Cloud stack run    |
 
@@ -55,15 +55,15 @@ R1 Cloud is headless ──▶ R2 remove agent-backed ──▶ R3 remove remote
 
 ### Deliverables
 
-- [ ] Delete the three snapshot routes, `cloud_snapshot.go`, the snapshot adapter, `createCloudRemoteSnapshotWorkspace`
+- [x] Delete the three snapshot routes, `cloud_snapshot.go`, the snapshot adapter, `createCloudRemoteSnapshotWorkspace`
       and browser registration of a Cloud workspace.
-- [ ] Delete the per-person provider registry and connection store, and the per-user Cloud workspace store. Cloud
+- [x] Delete the per-person provider registry and connection store, and the per-user Cloud workspace store. Cloud
       lists, reads and authorizes against the hosted workspaces.
-- [ ] Delete `remote_snapshot`, `cloud_remote_snapshot` and `workspaceAccessAdapter`. Hosted code calls the hosted
+- [x] Delete `remote_snapshot`, `cloud_remote_snapshot` and `workspaceAccessAdapter`. Hosted code calls the hosted
       service directly.
-- [ ] A new migration drops `cloud_workspaces`, `cloud_agents`, `cloud_agent_enrollment_tokens`,
+- [x] A new migration drops `cloud_workspaces`, `cloud_agents`, `cloud_agent_enrollment_tokens`,
       `cloud_provider_instances` and `cloud_provider_connections`. Their repository methods go.
-- [ ] Tests: the migration on a database that holds the tables and on a fresh one; Cloud lists the hosted workspaces.
+- [x] Tests: the migration on a database that holds the tables and on a fresh one; Cloud lists the hosted workspaces.
 
 ## Phase R4 — UI
 

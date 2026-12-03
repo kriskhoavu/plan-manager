@@ -24,7 +24,6 @@ type sessionsTestFixture struct {
 	controller *sessionsController
 	records    *appaisession.FileSessionRecordRepository
 	workspace  models.WorkspaceConfig
-	cloud      *cloudWorkspaceStore
 }
 
 func newSessionsTestFixture(t *testing.T, mode models.RuntimeMode) sessionsTestFixture {
@@ -87,14 +86,12 @@ func newSessionsTestFixture(t *testing.T, mode models.RuntimeMode) sessionsTestF
 	service.ConfigureLaunch(reg, itemindex.New(filepath.Join(dataDir, "items.yaml")), nil, t.TempDir())
 	service.ConfigureSessionRecords(records, gitadapter.New())
 
-	cloud := newCloudWorkspaceStore()
 	runtimeConfig := system.RuntimeConfig{Mode: mode}
-	aiCtrl := &aiController{aiSessions: service, runtimeConfig: runtimeConfig, cloudWorkspaces: cloud}
+	aiCtrl := &aiController{aiSessions: service, runtimeConfig: runtimeConfig, workspaces: reg}
 	return sessionsTestFixture{
 		controller: &sessionsController{aiController: aiCtrl},
 		records:    records,
 		workspace:  workspace,
-		cloud:      cloud,
 	}
 }
 
@@ -132,20 +129,17 @@ func TestSessionChangesReturns404ForUnknownSession(t *testing.T) {
 	}
 }
 
-// A non-owner must see the 404 a missing session gives, never a 403.
-func TestSessionChangesCloudOwnership(t *testing.T) {
+// A Cloud server shows its hosted workspaces to everyone, so any signed-in person reads a session's changes.
+func TestSessionChangesCloudServesEveryPerson(t *testing.T) {
 	for _, tc := range []struct {
 		caller string
 		want   int
 	}{
-		{"owner", http.StatusOK},
-		{"intruder", http.StatusNotFound},
+		{"first", http.StatusOK},
+		{"second", http.StatusOK},
 	} {
 		t.Run(tc.caller, func(t *testing.T) {
 			fixture := newSessionsTestFixture(t, models.RuntimeModeCloud)
-			if _, err := fixture.cloud.Upsert(context.Background(), models.WorkspaceConfig{ID: fixture.workspace.ID, OwnerUserID: "owner", Name: fixture.workspace.Name, Path: fixture.workspace.Path}); err != nil {
-				t.Fatal(err)
-			}
 			req := httptest.NewRequest(http.MethodGet, "/api/sessions/session-1/changes", nil)
 			req.SetPathValue("id", "session-1")
 			req = withCloudSession(req, tc.caller)
@@ -248,11 +242,11 @@ func TestDeleteSessionRemovesFinishedRecord(t *testing.T) {
 	}
 }
 
-func TestGlobalSessionsHidesWorkspacesCloudCallerMayNotRead(t *testing.T) {
+func TestGlobalSessionsShowsHostedWorkspacesToEveryCloudPerson(t *testing.T) {
 	fixture := newSessionsTestFixture(t, models.RuntimeModeCloud)
-	payload := fetchGlobalSessions(t, fixture, "/api/sessions?scope=all", "stranger")
-	if len(payload.Rows) != 0 {
-		t.Fatalf("rows=%#v, want the workspace hidden rather than a 403", payload.Rows)
+	payload := fetchGlobalSessions(t, fixture, "/api/sessions?scope=all", "anyone")
+	if len(payload.Rows) != 1 || payload.Rows[0].Record.ID != "session-1" {
+		t.Fatalf("rows=%#v", payload.Rows)
 	}
 }
 

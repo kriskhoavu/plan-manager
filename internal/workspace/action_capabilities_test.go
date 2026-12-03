@@ -16,11 +16,6 @@ func TestProviderAxesSeparateRuntimeWorkspaceAndDatastore(t *testing.T) {
 	if hosted.Topology != models.DeploymentTopologyCloudControlPlane || hosted.ContentProvider != models.WorkspaceContentProviderLocalCheckout || hosted.ExecutionProvider != models.WorkspaceExecutionProviderLocalProcess || hosted.Datastore != models.AppStateDatastorePostgres {
 		t.Fatalf("hosted axes = %#v", hosted)
 	}
-
-	snapshot := ProviderAxes(models.RuntimeModeCloud, models.AppStateDatastorePostgres, models.WorkspaceConfig{AccessMode: models.WorkspaceAccessModeRemoteSnapshot})
-	if snapshot.ContentProvider != models.WorkspaceContentProviderProviderSnapshot || snapshot.ExecutionProvider != models.WorkspaceExecutionProviderNone {
-		t.Fatalf("snapshot axes = %#v", snapshot)
-	}
 }
 
 func TestResolveActionCapabilitiesAvailableForWritableLocalCheckout(t *testing.T) {
@@ -48,9 +43,9 @@ func TestResolveActionCapabilitiesDistinguishesBlockedStates(t *testing.T) {
 		reason string
 	}{
 		{
-			name: "unsupported snapshot execution",
+			name: "missing execution provider",
 			input: ActionCapabilityInput{
-				Axes:               ProviderAxes(models.RuntimeModeCloud, models.AppStateDatastorePostgres, models.WorkspaceConfig{AccessMode: models.WorkspaceAccessModeRemoteSnapshot}),
+				Axes:               models.WorkspaceProviderAxes{ContentProvider: models.WorkspaceContentProviderLocalCheckout},
 				ContentAvailable:   true,
 				ExecutionAvailable: false,
 				Writable:           false,

@@ -266,6 +266,10 @@ DELETE FROM scan_warnings WHERE workspace_id NOT IN (SELECT id FROM workspaces);
 		Version: 14,
 		Name:    "harness_cost_basis",
 		SQL:     `ALTER TABLE harness_agent_runs ADD COLUMN cost_basis TEXT NOT NULL DEFAULT '';`,
+	}, {
+		Version: 15,
+		Name:    "drop_cloud_access_state",
+		SQL:     dropCloudAccessStateSQL,
 	}}
 }
 
@@ -283,9 +287,17 @@ func postgresMigrations() []Migration {
 		{Version: 11, Name: "canvas_terminal_dimensions", SQL: `ALTER TABLE canvas_placements ADD COLUMN IF NOT EXISTS width DOUBLE PRECISION; ALTER TABLE canvas_placements ADD COLUMN IF NOT EXISTS height DOUBLE PRECISION;`},
 		{Version: 12, Name: "harness_core", SQL: harnessCoreDDL("BIGSERIAL PRIMARY KEY", "DOUBLE PRECISION", "BIGINT")},
 		{Version: 13, Name: "harness_review_stage", SQL: harnessReviewStageSQL},
-		{Version: 14, Name: "harness_cost_basis", SQL: `ALTER TABLE harness_agent_runs ADD COLUMN IF NOT EXISTS cost_basis TEXT NOT NULL DEFAULT '';`}}
+		{Version: 14, Name: "harness_cost_basis", SQL: `ALTER TABLE harness_agent_runs ADD COLUMN IF NOT EXISTS cost_basis TEXT NOT NULL DEFAULT '';`},
+		{Version: 15, Name: "drop_cloud_access_state", SQL: dropCloudAccessStateSQL}}
 
 }
+
+// A Cloud server serves only its hosted workspaces. It keeps no per-person workspaces, agents or provider tokens.
+const dropCloudAccessStateSQL = `DROP TABLE IF EXISTS cloud_workspaces;
+DROP TABLE IF EXISTS cloud_agents;
+DROP TABLE IF EXISTS cloud_agent_enrollment_tokens;
+DROP TABLE IF EXISTS cloud_provider_instances;
+DROP TABLE IF EXISTS cloud_provider_connections;`
 
 const harnessReviewStageSQL = `UPDATE harness_stages SET kind = 'review', data_json = REPLACE(data_json, '"kind":"pr_approval"', '"kind":"review"') WHERE kind = 'pr_approval';
 UPDATE harness_approvals SET gate = 'review', data_json = REPLACE(data_json, '"gate":"draft_pr"', '"gate":"review"') WHERE gate = 'draft_pr';

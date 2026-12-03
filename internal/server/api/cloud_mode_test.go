@@ -136,3 +136,22 @@ func cloudRequestWithBody(method, path string, role models.CloudRole, body strin
 	request.Header.Set("Content-Type", "application/json")
 	return request
 }
+
+func TestCloudListsTheHostedWorkspacesToEveryone(t *testing.T) {
+	apiHandler, workspace, _, _ := reliabilityTestAPI(t)
+	handler := withTestRuntime(apiHandler, testCloudRuntimeConfig()).Routes()
+	for _, person := range []models.CloudRole{models.CloudRoleViewer, models.CloudRoleEditor} {
+		response := httptest.NewRecorder()
+		handler.ServeHTTP(response, cloudRequest(http.MethodGet, "/api/workspaces", person))
+		if response.Code != http.StatusOK {
+			t.Fatalf("%s status = %d body = %s", person, response.Code, response.Body.String())
+		}
+		var listed []models.WorkspaceConfig
+		if err := json.Unmarshal(response.Body.Bytes(), &listed); err != nil {
+			t.Fatal(err)
+		}
+		if len(listed) != 1 || listed[0].ID != workspace.ID {
+			t.Fatalf("%s listed = %#v", person, listed)
+		}
+	}
+}

@@ -113,8 +113,8 @@ func TestOpenAppOwnedStateRunsSQLiteMigrations(t *testing.T) {
 	if !health.OK {
 		t.Fatalf("health = %#v", health)
 	}
-	if health.Driver != StorageDriverSQLite || health.MigrationVersion != 14 {
-		t.Fatalf("health = %#v, want sqlite version 12", health)
+	if health.Driver != StorageDriverSQLite || health.MigrationVersion != 15 {
+		t.Fatalf("health = %#v, want sqlite version 15", health)
 	}
 	for _, table := range []string{"workspaces", "branch_scans", "indexed_items", "import_status", "canvas_layouts", "canvas_placements", "ai_session_records", "harness_tasks", "harness_events", "harness_settings"} {
 		var name string
@@ -165,7 +165,7 @@ func TestSQLiteOwnershipMigrationsUpgradeExistingSchemaWithoutReset(t *testing.T
 			t.Fatal(err)
 		}
 	}
-	if version, err := ensureMigrations(context.Background(), db, StorageDriverSQLite, "auto", migrations); err != nil || version != 14 {
+	if version, err := ensureMigrations(context.Background(), db, StorageDriverSQLite, "auto", migrations); err != nil || version != 15 {
 		t.Fatalf("upgrade version=%d err=%v", version, err)
 	}
 	var owner string
@@ -645,12 +645,6 @@ func TestOpenAppOwnedStatePostgresIntegration(t *testing.T) {
 	if loaded, ok, err := state.SessionRecords.Get(record.ID); err != nil || !ok || loaded.State != record.State {
 		t.Fatalf("Postgres session contract=%#v ok=%v err=%v", loaded, ok, err)
 	}
-	if _, err := state.Cloud.UpsertWorkspace(context.Background(), "owner-a", workspace); err != nil {
-		t.Fatal(err)
-	}
-	if _, ok, err := state.Cloud.GetWorkspace(context.Background(), "owner-a", workspace.ID); err != nil || !ok {
-		t.Fatalf("Cloud workspace contract = %v, %v", ok, err)
-	}
 	runLegacyRepairRollbackContract(t, state, filepath.Join(t.TempDir(), "item-index.yaml"), "postgres-repair")
 
 	legacySchema := fmt.Sprintf("kode_stream_boolean_upgrade_%d", time.Now().UnixNano())
@@ -784,14 +778,6 @@ func runSQLAppOwnedRepositoryContract(t *testing.T, state *AppOwnedState, prefix
 	if loaded, ok, err := state.SessionRecords.Get(record.ID); err != nil || !ok || loaded.State != record.State {
 		t.Fatalf("session=%#v ok=%v err=%v", loaded, ok, err)
 	}
-	cloud := &SQLCloudRepository{db: state.SQLStore.db, driver: state.SQLStore.driver, now: time.Now}
-	workspace.OwnerUserID = prefix + "-owner"
-	if _, err := cloud.UpsertWorkspace(context.Background(), workspace.OwnerUserID, workspace); err != nil {
-		t.Fatal(err)
-	}
-	if _, ok, err := cloud.GetWorkspace(context.Background(), workspace.OwnerUserID, workspace.ID); err != nil || !ok {
-		t.Fatalf("cloud workspace ok=%v err=%v", ok, err)
-	}
 	if err := workspaces.DeleteWorkspaceState(workspace.ID); err != nil {
 		t.Fatal(err)
 	}
@@ -803,37 +789,6 @@ func runSQLAppOwnedRepositoryContract(t *testing.T, state *AppOwnedState, prefix
 	}
 	if _, ok, err := state.SessionRecords.Get(record.ID); err != nil || ok {
 		t.Fatalf("deleted session ok=%v err=%v", ok, err)
-	}
-}
-
-func TestSQLCloudRepositoryPersistsAcrossReconstructionAndScopesOwners(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "cloud.db")
-	store, err := openSQLStore(Config{Driver: StorageDriverSQLite, SQLitePath: path, Migrations: "auto"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	repositoryA := &SQLCloudRepository{db: store.db, driver: store.driver, now: time.Now}
-	workspace := models.WorkspaceConfig{ID: "workspace-1", Name: "Owned", OwnerUserID: "owner-a", Sources: models.SourceList()}
-	if _, err := repositoryA.UpsertWorkspace(context.Background(), "owner-a", workspace); err != nil {
-		t.Fatal(err)
-	}
-	repositoryB := &SQLCloudRepository{db: store.db, driver: store.driver, now: time.Now}
-	loaded, ok, err := repositoryB.GetWorkspace(context.Background(), "owner-a", workspace.ID)
-	if err != nil || !ok || loaded.Name != workspace.Name {
-		t.Fatalf("reconstructed read = %#v, %v, %v", loaded, ok, err)
-	}
-	if _, ok, err := repositoryB.GetWorkspace(context.Background(), "owner-b", workspace.ID); err != nil || ok {
-		t.Fatalf("cross-owner read = %v, %v", ok, err)
-	}
-	if err := repositoryA.SaveEncryptedConnection(context.Background(), "owner-a", "github", "v1:ciphertext-only"); err != nil {
-		t.Fatal(err)
-	}
-	var stored string
-	if err := store.db.QueryRow(`SELECT encrypted_credentials FROM cloud_provider_connections WHERE owner_user_id = 'owner-a' AND provider_instance_id = 'github'`).Scan(&stored); err != nil || stored != "v1:ciphertext-only" {
-		t.Fatalf("stored credential = %q, %v", stored, err)
-	}
-	if err := store.Close(); err != nil {
-		t.Fatal(err)
 	}
 }
 
@@ -1355,5 +1310,103 @@ func TestSQLiteReviewMigrationRenamesThePullRequestApproval(t *testing.T) {
 	}
 	if kind != "review" || gate != "review" || !strings.Contains(run, `"currentStageKind":"review"`) || !strings.Contains(stage, `"kind":"review"`) || !strings.Contains(approval, `"gate":"review"`) {
 		t.Fatalf("run=%s kind=%s stage=%s gate=%s approval=%s", run, kind, stage, gate, approval)
+	}
+}
+
+var cloudAccessStateTables = []string{"cloud_workspaces", "cloud_agents", "cloud_agent_enrollment_tokens", "cloud_provider_instances", "cloud_provider_connections"}
+
+func TestSQLiteDropsCloudAccessStateOnAHoldingAndAFreshDatabase(t *testing.T) {
+	migrations := sqliteMigrations()
+	holding, err := sql.Open("sqlite", filepath.Join(t.TempDir(), "holding.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer holding.Close()
+	if _, err := ensureMigrations(context.Background(), holding, StorageDriverSQLite, "auto", migrations[:14]); err != nil {
+		t.Fatal(err)
+	}
+	for _, statement := range []string{
+		`INSERT INTO cloud_workspaces (owner_user_id, id, workspace_json, updated_at) VALUES ('owner', 'ws', '{}', '2026-01-01T00:00:00Z')`,
+		`INSERT INTO cloud_agents (owner_user_id, id, agent_json, last_seen_at) VALUES ('owner', 'agent', '{}', '2026-01-01T00:00:00Z')`,
+		`INSERT INTO cloud_agent_enrollment_tokens (id, expires_at, consumed_at) VALUES ('token', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')`,
+		`INSERT INTO cloud_provider_instances (owner_user_id, id, instance_json, updated_at) VALUES ('system', 'github', '{}', '2026-01-01T00:00:00Z')`,
+		`INSERT INTO cloud_provider_connections (owner_user_id, provider_instance_id, encrypted_credentials, connection_json, updated_at) VALUES ('owner', 'github', 'v1:x', '{}', '2026-01-01T00:00:00Z')`,
+	} {
+		if _, err := holding.Exec(statement); err != nil {
+			t.Fatal(err)
+		}
+	}
+	fresh, err := sql.Open("sqlite", filepath.Join(t.TempDir(), "fresh.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer fresh.Close()
+	for name, db := range map[string]*sql.DB{"holding": holding, "fresh": fresh} {
+		if version, err := ensureMigrations(context.Background(), db, StorageDriverSQLite, "auto", migrations); err != nil || version != 15 {
+			t.Fatalf("%s: version=%d err=%v", name, version, err)
+		}
+		for _, table := range cloudAccessStateTables {
+			var count int
+			if err := db.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = ?`, table).Scan(&count); err != nil || count != 0 {
+				t.Errorf("%s: table %s remains: count=%d err=%v", name, table, count, err)
+			}
+		}
+	}
+}
+
+func TestPostgresDropsCloudAccessStateOnAHoldingAndAFreshDatabase(t *testing.T) {
+	databaseURL := os.Getenv(EnvDatabaseURL)
+	if databaseURL == "" {
+		t.Skip("set KODE_STREAM_DATABASE_URL to run the Postgres migration test")
+	}
+	admin, err := sql.Open("pgx", databaseURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer admin.Close()
+	migrations := postgresMigrations()
+	for _, holdsRows := range []bool{true, false} {
+		schema := fmt.Sprintf("kode_stream_drop_cloud_%t_%d", holdsRows, time.Now().UnixNano())
+		if _, err := admin.Exec(`CREATE SCHEMA "` + schema + `"`); err != nil {
+			t.Fatal(err)
+		}
+		defer admin.Exec(`DROP SCHEMA IF EXISTS "` + schema + `" CASCADE`)
+		parsed, err := url.Parse(databaseURL)
+		if err != nil {
+			t.Fatal(err)
+		}
+		query := parsed.Query()
+		query.Set("search_path", schema)
+		parsed.RawQuery = query.Encode()
+		db, err := sql.Open("pgx", parsed.String())
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer db.Close()
+		if holdsRows {
+			if _, err := ensureMigrations(context.Background(), db, StorageDriverPostgres, "auto", migrations[:14]); err != nil {
+				t.Fatal(err)
+			}
+			for _, statement := range []string{
+				`INSERT INTO cloud_workspaces (owner_user_id, id, workspace_json, updated_at) VALUES ('owner', 'ws', '{}', NOW())`,
+				`INSERT INTO cloud_agents (owner_user_id, id, agent_json, last_seen_at) VALUES ('owner', 'agent', '{}', NOW())`,
+				`INSERT INTO cloud_agent_enrollment_tokens (id, expires_at, consumed_at) VALUES ('token', NOW(), NOW())`,
+				`INSERT INTO cloud_provider_instances (owner_user_id, id, instance_json, updated_at) VALUES ('system', 'github', '{}', NOW())`,
+				`INSERT INTO cloud_provider_connections (owner_user_id, provider_instance_id, encrypted_credentials, connection_json, updated_at) VALUES ('owner', 'github', 'v1:x', '{}', NOW())`,
+			} {
+				if _, err := db.Exec(statement); err != nil {
+					t.Fatal(err)
+				}
+			}
+		}
+		if version, err := ensureMigrations(context.Background(), db, StorageDriverPostgres, "auto", migrations); err != nil || version != 15 {
+			t.Fatalf("holds rows %t: version=%d err=%v", holdsRows, version, err)
+		}
+		for _, table := range cloudAccessStateTables {
+			var count int
+			if err := db.QueryRow(`SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = $1 AND table_name = $2`, schema, table).Scan(&count); err != nil || count != 0 {
+				t.Errorf("holds rows %t: table %s remains: count=%d err=%v", holdsRows, table, count, err)
+			}
+		}
 	}
 }

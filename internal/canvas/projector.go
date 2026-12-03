@@ -93,7 +93,7 @@ func (p *projector) resolveActions() {
 		authorization = map[models.Capability]bool{models.CapabilityRead: true, models.CapabilityWrite: true, models.CapabilityGit: true, models.CapabilityTerminal: true, models.CapabilityVerification: true}
 	}
 	p.axes = workspace.ProviderAxes(p.s.mode, p.s.datastore, p.workspaceConfig)
-	p.actions = workspace.ResolveActionCapabilities(workspace.ActionCapabilityInput{Axes: p.axes, Authorization: authorization, ContentAvailable: p.contentAvailable, ExecutionAvailable: p.axes.ExecutionProvider != models.WorkspaceExecutionProviderNone, Writable: p.workspaceConfig.AccessMode != models.WorkspaceAccessModeRemoteSnapshot, CurrentBranch: p.currentBranch, TargetBranch: p.layout.BranchKey})
+	p.actions = workspace.ResolveActionCapabilities(workspace.ActionCapabilityInput{Axes: p.axes, Authorization: authorization, ContentAvailable: p.contentAvailable, ExecutionAvailable: true, Writable: true, CurrentBranch: p.currentBranch, TargetBranch: p.layout.BranchKey})
 	p.readForbidden = p.actions[models.WorkspaceActionRepositoryRead].State == models.ActionCapabilityForbidden
 }
 

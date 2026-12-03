@@ -8,7 +8,6 @@ import (
 	appaisession "kode-stream/internal/ai"
 	"kode-stream/internal/audit"
 	appcanvas "kode-stream/internal/canvas"
-	"kode-stream/internal/cloudstate"
 	fileaccess "kode-stream/internal/filesystem/content"
 	appgit "kode-stream/internal/git"
 	"kode-stream/internal/harness"
@@ -91,7 +90,6 @@ type Dependencies struct {
 	DatabaseHealth      databaseHealthChecker
 	StorageStatus       storageStatusService
 	StorageSync         storageSyncService
-	CloudPersistence    cloudstate.Repository
 	WorkspaceCloner     appworkspace.ClonePort
 	Harness             *harness.Service
 }
@@ -135,17 +133,16 @@ func New(deps Dependencies) *API {
 	if verificationService == nil {
 		verificationService = appverification.NewService(deps.WorkspaceRepository, runtimeService)
 	}
-	cloudWorkspaces := newCloudWorkspaceStore(deps.CloudPersistence)
 	workstreamService := appworkstream.New(deps.WorkspaceRepository, deps.ItemRepository, deps.Scanner, deps.Git)
 	itemService := appitem.New(deps.WorkspaceRepository, deps.ItemRepository, deps.FileAccess, deps.ItemWriter, deps.Git)
 	workspaceFiles := appworkspace.NewWorkspaceFileService(deps.WorkspaceRepository, workspaceFileAccess, deps.Git, deps.Audit, refresher)
 	contentSearch := appsearch.NewContentSearchService(deps.WorkspaceRepository, deps.ItemRepository, workspaceFileAccess)
 	recorder := auditRecorder{repository: deps.Audit, reader: auditReader}
-	cloud := &cloudController{runtimeConfig: runtimeConfig, workspaces: cloudWorkspaces, providers: newCloudProviderStore(deps.CloudPersistence, runtimeConfig.CookieSecret), audit: deps.Audit, available: true}
+	cloud := &cloudController{runtimeConfig: runtimeConfig, available: true}
 	knowledge := &knowledgeController{knowledge: deps.Knowledge}
-	aiSessionsController := &aiController{aiSessions: deps.AISessions, runtimeConfig: runtimeConfig, cloudWorkspaces: cloudWorkspaces}
+	aiSessionsController := &aiController{aiSessions: deps.AISessions, runtimeConfig: runtimeConfig, workspaces: deps.WorkspaceRepository}
 	return &API{
-		workspace: &workspaceController{workspaces: workspaceService, workstream: workstreamService, health: deps.WorkspaceHealth, files: workspaceFiles, contentSearch: contentSearch, runtimeConfig: runtimeConfig, cloudWorkspaces: cloudWorkspaces, cloudProviders: cloud.providers, audit: recorder},
+		workspace: &workspaceController{workspaces: workspaceService, workstream: workstreamService, health: deps.WorkspaceHealth, files: workspaceFiles, contentSearch: contentSearch, audit: recorder},
 		item:      &itemController{items: itemService, contentSearch: contentSearch, knowledge: deps.Knowledge, audit: recorder},
 		git:       &gitController{gitOps: appgit.NewService(deps.WorkspaceRepository, deps.ItemWriter, deps.Git), audit: recorder},
 		health:    &healthController{database: deps.DatabaseHealth},
@@ -181,10 +178,10 @@ func (a *API) Routes() http.Handler {
 // Each controller owns its unavailable-service response, so partial fixtures stay safe.
 func (a *API) initializeControllers() {
 	if a.cloud == nil {
-		a.cloud = &cloudController{runtimeConfig: a.runtimeConfig, workspaces: newCloudWorkspaceStore(), providers: newCloudProviderStore(nil, "")}
+		a.cloud = &cloudController{runtimeConfig: a.runtimeConfig}
 	}
 	if a.workspace == nil {
-		a.workspace = &workspaceController{runtimeConfig: a.runtimeConfig, cloudWorkspaces: a.cloud.workspaces, cloudProviders: a.cloud.providers}
+		a.workspace = &workspaceController{}
 	}
 	if a.item == nil {
 		a.item = &itemController{}
@@ -211,7 +208,7 @@ func (a *API) initializeControllers() {
 		a.system = system.NewController(nil)
 	}
 	if a.aiSessions == nil {
-		a.aiSessions = &aiController{runtimeConfig: a.runtimeConfig, cloudWorkspaces: a.cloud.workspaces}
+		a.aiSessions = &aiController{runtimeConfig: a.runtimeConfig}
 	}
 	if a.sessions == nil {
 		a.sessions = &sessionsController{aiController: a.aiSessions}

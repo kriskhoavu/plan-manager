@@ -71,7 +71,7 @@ func policyForRoute(route routeSpec) (routePolicy, bool) {
 		}
 	case "git":
 		policy.capability = models.CapabilityGit
-	case "audit", "navigation", "canvas", "state", "search", "cloud-snapshot", "workspace", "workspace-files", "workspace-search", "workspace-health", "item", "item-search", "jira", "knowledge", "workspace-stream":
+	case "audit", "navigation", "canvas", "state", "search", "workspace", "workspace-files", "workspace-search", "workspace-health", "item", "item-search", "jira", "knowledge", "workspace-stream":
 		if isMutatingMethod(route.method) {
 			policy.capability = models.CapabilityWrite
 		}
@@ -123,9 +123,6 @@ func routeManifest(a *API) []routeSpec {
 		{http.MethodGet, "/ai/providers/:id/capabilities", "ai", protectedRoute, ginHTTPHandler(a.aiSessions.aiProviderCapabilities)},
 		{http.MethodGet, "/ai/settings", "ai", protectedRoute, ginHTTPHandler(a.aiSessions.aiSettings)},
 		{http.MethodPut, "/ai/settings", "ai", protectedRoute, ginHTTPHandler(a.aiSessions.saveAISettings)},
-		{http.MethodGet, "/workspaces/:id/snapshot", "cloud-snapshot", protectedRoute, a.cloud.route(a.cloud.cloudSnapshotInfo)},
-		{http.MethodGet, "/workspaces/:id/snapshot/tree", "cloud-snapshot", protectedRoute, a.cloud.route(a.cloud.cloudSnapshotTree)},
-		{http.MethodGet, "/workspaces/:id/snapshot/files", "cloud-snapshot", protectedRoute, a.cloud.route(a.cloud.cloudSnapshotFile)},
 		{http.MethodGet, "/workspaces", "workspace", protectedRoute, a.workspace.route(a.workspace.listWorkspaces)},
 		{http.MethodGet, "/workspaces/files/search", "workspace-files", protectedRoute, a.workspace.filesRoute(a.workspace.workspacePathSearch)},
 		{http.MethodGet, "/workspaces/files/content-search", "workspace-search", protectedRoute, a.workspace.searchRoute(a.workspace.workspaceContentSearch)},

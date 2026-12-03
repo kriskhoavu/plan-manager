@@ -134,7 +134,6 @@ func NewServer(port int) (*Server, error) {
 		DatabaseHealth:      state.SQLStore,
 		StorageStatus:       state.StatusService,
 		StorageSync:         state.SyncService,
-		CloudPersistence:    state.Cloud,
 		WorkspaceCloner:     git,
 		Harness:             harnessService,
 	})

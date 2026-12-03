@@ -8,17 +8,14 @@ import (
 
 	"kode-stream/internal/common/models"
 	gitadapter "kode-stream/internal/git"
-	appworkspace "kode-stream/internal/workspace"
 )
 
 const (
 	SessionChangesAvailable   = "available"
 	SessionChangesUnavailable = "unavailable"
-	SessionChangesUnsupported = "unsupported"
 )
 
 const (
-	ReasonContentProviderUnsupported = "content_provider_unsupported"
 	ReasonWorkspaceMissing           = "workspace_missing"
 	ReasonLaunchCommitUnknown        = "launch_commit_unknown"
 	ReasonLaunchCommitMissing        = "launch_commit_missing"
@@ -93,11 +90,6 @@ func (s *Service) resolveSessionChanges(ctx context.Context, sessionID string) (
 	}
 	if !found {
 		return sessionChangeContext{record: record}, SessionChangesUnavailable, ReasonWorkspaceMissing, nil
-	}
-	// Assuming Cloud can only refuse a workspace that Local allows, never the reverse.
-	axes := appworkspace.ProviderAxes(s.runtimeMode, "", workspace)
-	if axes.ContentProvider != models.WorkspaceContentProviderLocalCheckout {
-		return sessionChangeContext{record: record, workspace: workspace}, SessionChangesUnsupported, ReasonContentProviderUnsupported, nil
 	}
 	if _, statErr := s.stat(workspace.Path); statErr != nil {
 		return sessionChangeContext{record: record, workspace: workspace}, SessionChangesUnavailable, ReasonWorkspaceMissing, nil

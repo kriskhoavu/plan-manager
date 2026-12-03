@@ -54,7 +54,7 @@ func (a *cloudController) cloudAuthMiddleware(policy routePolicy) gin.HandlerFun
 			return
 		}
 		if cloudHostedExecutionRoute(c.Request.Method, c.FullPath()) {
-			ginJSON(c, http.StatusServiceUnavailable, map[string]string{"error": "Cloud workspace commands require Cloud Agent routing", "code": "unavailable"})
+			ginJSON(c, http.StatusServiceUnavailable, map[string]string{"error": "a Cloud server runs only the harness in its hosted workspaces", "code": "unavailable"})
 			c.Abort()
 			return
 		}

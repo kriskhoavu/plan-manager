@@ -26,10 +26,6 @@ func ProviderAxes(mode models.RuntimeMode, datastore models.AppStateDatastore, w
 	if mode == models.RuntimeModeCloud {
 		axes.Topology = models.DeploymentTopologyCloudControlPlane
 	}
-	if workspace.AccessMode == models.WorkspaceAccessModeRemoteSnapshot || workspace.Location == models.WorkspaceLocationCloudRemoteSnapshot {
-		axes.ContentProvider = models.WorkspaceContentProviderProviderSnapshot
-		axes.ExecutionProvider = models.WorkspaceExecutionProviderNone
-	}
 	return axes
 }
 
@@ -67,9 +63,6 @@ func resolveRepositoryRead(input ActionCapabilityInput) models.ActionCapability 
 
 func resolveGitStatus(input ActionCapabilityInput) models.ActionCapability {
 	action := models.WorkspaceActionGitStatus
-	if input.Axes.ContentProvider == models.WorkspaceContentProviderProviderSnapshot {
-		return denied(action, models.ActionCapabilityUnsupported, "git_status_unsupported", "Git working-tree status is not available for this content provider.")
-	}
 	if !contentSupported(input.Axes.ContentProvider) {
 		return denied(action, models.ActionCapabilityUnsupported, "content_provider_unsupported", "This workspace has no Git-capable content provider.")
 	}
@@ -84,7 +77,7 @@ func resolveGitStatus(input ActionCapabilityInput) models.ActionCapability {
 
 func resolveTerminalLaunch(input ActionCapabilityInput) models.ActionCapability {
 	action := models.WorkspaceActionTerminalLaunch
-	if input.Axes.ExecutionProvider == models.WorkspaceExecutionProviderNone || input.Axes.ExecutionProvider == "" {
+	if input.Axes.ExecutionProvider == "" {
 		return withRecovery(denied(action, models.ActionCapabilityUnsupported, "execution_provider_missing", "This workspace has no terminal execution provider."), "choose_executable_workspace", "Choose executable workspace")
 	}
 	if !executionSupported(input.Axes.ExecutionProvider) {
@@ -109,7 +102,7 @@ func resolveTerminalLaunch(input ActionCapabilityInput) models.ActionCapability 
 
 func resolveVerificationRun(input ActionCapabilityInput) models.ActionCapability {
 	action := models.WorkspaceActionVerificationRun
-	if input.Axes.ExecutionProvider == models.WorkspaceExecutionProviderNone || input.Axes.ExecutionProvider == "" {
+	if input.Axes.ExecutionProvider == "" {
 		return withRecovery(denied(action, models.ActionCapabilityUnsupported, "execution_provider_missing", "This workspace has no verification execution provider."), "choose_executable_workspace", "Choose executable workspace")
 	}
 	if !executionSupported(input.Axes.ExecutionProvider) {
@@ -126,7 +119,7 @@ func resolveVerificationRun(input ActionCapabilityInput) models.ActionCapability
 
 func contentSupported(provider models.WorkspaceContentProvider) bool {
 	switch provider {
-	case models.WorkspaceContentProviderLocalCheckout, models.WorkspaceContentProviderProviderSnapshot:
+	case models.WorkspaceContentProviderLocalCheckout:
 		return true
 	default:
 		return false

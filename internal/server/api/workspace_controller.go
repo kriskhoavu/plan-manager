@@ -11,22 +11,18 @@ import (
 	apperrors "kode-stream/internal/common"
 	"kode-stream/internal/common/models"
 	appsearch "kode-stream/internal/search"
-	"kode-stream/internal/system"
 	appworkspace "kode-stream/internal/workspace"
 	workspacehealth "kode-stream/internal/workspace"
 	appworkstream "kode-stream/internal/workstream"
 )
 
 type workspaceController struct {
-	workspaces      *appworkspace.Service
-	workstream      *appworkstream.Service
-	health          *workspacehealth.HealthService
-	files           *appworkspace.WorkspaceFileService
-	contentSearch   *appsearch.ContentSearchService
-	runtimeConfig   system.RuntimeConfig
-	cloudWorkspaces *cloudWorkspaceStore
-	cloudProviders  *cloudProviderStore
-	audit           auditRecorder
+	workspaces    *appworkspace.Service
+	workstream    *appworkstream.Service
+	health        *workspacehealth.HealthService
+	files         *appworkspace.WorkspaceFileService
+	contentSearch *appsearch.ContentSearchService
+	audit         auditRecorder
 }
 
 func (a *workspaceController) previewWorkspaceImport(w http.ResponseWriter, r *http.Request) {
@@ -92,9 +88,6 @@ func (a *workspaceController) createWorkspace(w http.ResponseWriter, r *http.Req
 		writeError(w, http.StatusBadRequest, "invalid JSON body")
 		return
 	}
-	if a.rejectCloudBrowserWorkspaceRegistration(w, input) {
-		return
-	}
 	result, err := a.workspaces.CreateWithResult(input)
 	if err != nil {
 		if strings.TrimSpace(result.OperationLog) != "" {
@@ -120,9 +113,6 @@ func (a *workspaceController) createWorkspaceStream(w http.ResponseWriter, r *ht
 	var input models.WorkspaceInput
 	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid JSON body")
-		return
-	}
-	if a.rejectCloudBrowserWorkspaceRegistration(w, input) {
 		return
 	}
 	w.Header().Set("Content-Type", "text/event-stream")

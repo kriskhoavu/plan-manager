@@ -163,21 +163,6 @@ func baseSessionRecord(workspaceID string, observedCommit string) SessionRecord 
 	}
 }
 
-func TestSessionChangesUnsupportedForNonLocalContentProvider(t *testing.T) {
-	workspace := models.WorkspaceConfig{ID: "ws-1", Name: "Snapshot", Path: t.TempDir(), AccessMode: models.WorkspaceAccessModeRemoteSnapshot}
-	service, _ := changesTestService(t, workspace, baseSessionRecord(workspace.ID, "deadbeef"), &fakeChangeGit{})
-	result, err := service.SessionChanges(context.Background(), "session-1")
-	if err != nil {
-		t.Fatalf("err=%v", err)
-	}
-	if result.Availability != SessionChangesUnavailable && result.Availability != SessionChangesUnsupported {
-		t.Fatalf("availability=%q", result.Availability)
-	}
-	if result.Availability != SessionChangesUnsupported || result.Reason != ReasonContentProviderUnsupported {
-		t.Fatalf("availability=%q reason=%q", result.Availability, result.Reason)
-	}
-}
-
 func TestSessionChangesUnavailableReasons(t *testing.T) {
 	for _, tc := range []struct {
 		name         string

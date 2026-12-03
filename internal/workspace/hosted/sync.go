@@ -87,7 +87,6 @@ func (s Syncer) syncOne(ctx context.Context, workspace Workspace) (models.Worksp
 	config, err := s.Registry.Validate(models.WorkspaceInput{
 		Name:             workspace.Name,
 		Path:             dir,
-		AccessMode:       models.WorkspaceAccessModeHosted,
 		BaselineBranch:   workspace.DefaultBranch,
 		Sources:          workspace.Folders,
 		RegistrationMode: models.WorkspaceRegistrationModeRemoteClone,

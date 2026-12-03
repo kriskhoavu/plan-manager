@@ -15,7 +15,6 @@ import (
 	"kode-stream/internal/ai"
 	"kode-stream/internal/audit"
 	"kode-stream/internal/canvas"
-	"kode-stream/internal/cloudstate"
 	"kode-stream/internal/common/models"
 	appgit "kode-stream/internal/git"
 	harnessdomain "kode-stream/internal/harness/domain"
@@ -71,7 +70,6 @@ type AppOwnedState struct {
 	Repositories   RepositoryBundle
 	StatusService  *StorageStatusService
 	SyncService    *StorageSyncService
-	Cloud          cloudstate.Repository
 	Harness        harnessdomain.Repository
 }
 
@@ -270,7 +268,6 @@ func OpenAppOwnedState(paths system.Paths, runtime system.RuntimeConfig, git *ap
 		state.AISettings = &SQLiteAISettingsRepository{db: sqlStore.db, driver: sqlStore.driver}
 		state.Canvas = &SQLiteCanvasRepository{db: sqlStore.db, driver: sqlStore.driver, now: time.Now}
 		state.SessionRecords = &SQLiteSessionRecordRepository{db: sqlStore.db, driver: sqlStore.driver}
-		state.Cloud = &SQLCloudRepository{db: sqlStore.db, driver: sqlStore.driver, now: time.Now}
 		state.Repositories = RepositoryBundle{Workspaces: state.Workspaces, Items: state.Items, Audit: state.Audit, Navigation: state.Navigation, AISettings: state.AISettings, Canvas: state.Canvas, SessionRecords: state.SessionRecords, Knowledge: state.Knowledge}
 		state.Provider = &PostgresProvider{store: state.PostgresStore, repositories: state.Repositories}
 		state.Harness = newSQLHarnessRepository(sqlStore)

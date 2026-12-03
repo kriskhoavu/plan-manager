@@ -312,9 +312,6 @@ func normalizeWorkspaceForSQL(workspace models.WorkspaceConfig) models.Workspace
 }
 
 func workspacePathLabel(workspace models.WorkspaceConfig) string {
-	if workspace.LocalRootLabel != "" {
-		return workspace.LocalRootLabel
-	}
 	return workspace.Path
 }
 

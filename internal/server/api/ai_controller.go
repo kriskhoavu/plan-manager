@@ -2,6 +2,7 @@ package api
 
 import (
 	"errors"
+	"kode-stream/internal/workspace/registry"
 	"net/http"
 	"strconv"
 	"strings"
@@ -20,9 +21,10 @@ const maxTerminalDimension uint16 = 500
 const maxTerminalInputBytesPerSecond = 64 << 10
 
 type aiController struct {
-	aiSessions      *appaisession.Service
-	runtimeConfig   system.RuntimeConfig
-	cloudWorkspaces *cloudWorkspaceStore
+	aiSessions    *appaisession.Service
+	runtimeConfig system.RuntimeConfig
+	// A Cloud server shows every hosted workspace to everyone, so a request may name any workspace it holds.
+	workspaces registry.Repository
 }
 
 func (a *aiController) startEmbeddedAISession(w http.ResponseWriter, r *http.Request) {
@@ -98,17 +100,11 @@ func (a *aiController) aiSessionRecords(w http.ResponseWriter, r *http.Request) 
 	}
 	workspaceID := strings.TrimSpace(r.URL.Query().Get("workspaceId"))
 	if a.runtimeConfig.Mode == models.RuntimeModeCloud {
-		session, ok := cloudSessionFromContext(r.Context())
-		if !ok {
-			writeError(w, http.StatusUnauthorized, "Cloud session is required")
-			return
-		}
 		if workspaceID == "" {
 			writeError(w, http.StatusBadRequest, "workspaceId is required")
 			return
 		}
-		if _, ok, err := a.cloudWorkspaces.Get(r.Context(), session.User.ID, workspaceID); err != nil || !ok {
-			writeError(w, http.StatusNotFound, "workspace not found")
+		if !a.authorizeWorkspace(w, r, workspaceID) {
 			return
 		}
 	}
@@ -446,16 +442,15 @@ func (a *aiController) authorizeWorkspace(w http.ResponseWriter, r *http.Request
 	if a.runtimeConfig.Mode != models.RuntimeModeCloud {
 		return true
 	}
-	session, ok := cloudSessionFromContext(r.Context())
-	if !ok {
+	if _, ok := cloudSessionFromContext(r.Context()); !ok {
 		writeError(w, http.StatusUnauthorized, "Cloud session is required")
 		return false
 	}
-	if a.cloudWorkspaces == nil {
+	if a.workspaces == nil {
 		writeError(w, http.StatusNotFound, "workspace not found")
 		return false
 	}
-	if _, found, err := a.cloudWorkspaces.Get(r.Context(), session.User.ID, strings.TrimSpace(workspaceID)); err != nil || !found {
+	if _, found, err := a.workspaces.Get(strings.TrimSpace(workspaceID)); err != nil || !found {
 		writeError(w, http.StatusNotFound, "workspace not found")
 		return false
 	}
