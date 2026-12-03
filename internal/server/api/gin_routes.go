@@ -71,9 +71,7 @@ func policyForRoute(route routeSpec) (routePolicy, bool) {
 		}
 	case "git":
 		policy.capability = models.CapabilityGit
-	case "cloud-agent":
-		policy.capability = models.CapabilityRead
-	case "audit", "navigation", "canvas", "state", "search", "cloud-command", "cloud-snapshot", "workspace", "workspace-files", "workspace-search", "workspace-health", "item", "item-search", "jira", "knowledge", "workspace-stream":
+	case "audit", "navigation", "canvas", "state", "search", "cloud-snapshot", "workspace", "workspace-files", "workspace-search", "workspace-health", "item", "item-search", "jira", "knowledge", "workspace-stream":
 		if isMutatingMethod(route.method) {
 			policy.capability = models.CapabilityWrite
 		}
@@ -90,8 +88,6 @@ func routeManifest(a *API) []routeSpec {
 		{http.MethodGet, "/auth/login", "cloud-auth", publicRoute, a.cloud.route(a.cloud.cloudLogin)},
 		{http.MethodGet, "/auth/callback", "cloud-auth", publicRoute, a.cloud.route(a.cloud.cloudCallback)},
 		{http.MethodPost, "/auth/logout", "cloud-auth", publicRoute, a.cloud.route(a.cloud.cloudLogout)},
-		{http.MethodGet, "/agents/channel", "cloud-agent", publicRoute, a.cloud.route(a.cloud.cloudAgentChannel)},
-		{http.MethodPost, "/workspaces/from-agent", "cloud-workspace", publicRoute, a.cloud.route(a.cloud.registerCloudWorkspaceFromAgent)},
 		// The bot routes authenticate themselves with the bot's bearer token.
 		{http.MethodGet, "/harness/bot/status", "harness-bot", publicRoute, a.harnessBot.route(a.harnessBot.status)},
 		{http.MethodGet, "/harness/bot/queue", "harness-bot", publicRoute, a.harnessBot.route(a.harnessBot.queue)},
@@ -127,9 +123,6 @@ func routeManifest(a *API) []routeSpec {
 		{http.MethodGet, "/ai/providers/:id/capabilities", "ai", protectedRoute, ginHTTPHandler(a.aiSessions.aiProviderCapabilities)},
 		{http.MethodGet, "/ai/settings", "ai", protectedRoute, ginHTTPHandler(a.aiSessions.aiSettings)},
 		{http.MethodPut, "/ai/settings", "ai", protectedRoute, ginHTTPHandler(a.aiSessions.saveAISettings)},
-		{http.MethodPost, "/agents/connect-token", "cloud-agent", protectedRoute, a.cloud.route(a.cloud.cloudAgentConnectToken)},
-		{http.MethodGet, "/agents", "cloud-agent", protectedRoute, a.cloud.route(a.cloud.cloudAgents)},
-		{http.MethodPost, "/workspaces/:id/commands", "cloud-command", protectedRoute, a.cloud.route(a.cloud.cloudWorkspaceCommand)},
 		{http.MethodGet, "/workspaces/:id/snapshot", "cloud-snapshot", protectedRoute, a.cloud.route(a.cloud.cloudSnapshotInfo)},
 		{http.MethodGet, "/workspaces/:id/snapshot/tree", "cloud-snapshot", protectedRoute, a.cloud.route(a.cloud.cloudSnapshotTree)},
 		{http.MethodGet, "/workspaces/:id/snapshot/files", "cloud-snapshot", protectedRoute, a.cloud.route(a.cloud.cloudSnapshotFile)},

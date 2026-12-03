@@ -817,9 +817,6 @@ func TestSQLCloudRepositoryPersistsAcrossReconstructionAndScopesOwners(t *testin
 	if _, err := repositoryA.UpsertWorkspace(context.Background(), "owner-a", workspace); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := repositoryA.UpsertAgent(context.Background(), "owner-a", models.CloudAgent{ID: "agent-1", UserID: "owner-a", Status: "connected", LastSeenAt: time.Now().UTC()}); err != nil {
-		t.Fatal(err)
-	}
 	repositoryB := &SQLCloudRepository{db: store.db, driver: store.driver, now: time.Now}
 	loaded, ok, err := repositoryB.GetWorkspace(context.Background(), "owner-a", workspace.ID)
 	if err != nil || !ok || loaded.Name != workspace.Name {
@@ -827,9 +824,6 @@ func TestSQLCloudRepositoryPersistsAcrossReconstructionAndScopesOwners(t *testin
 	}
 	if _, ok, err := repositoryB.GetWorkspace(context.Background(), "owner-b", workspace.ID); err != nil || ok {
 		t.Fatalf("cross-owner read = %v, %v", ok, err)
-	}
-	if agents, err := repositoryB.ListAgents(context.Background(), "owner-a"); err != nil || len(agents) != 1 {
-		t.Fatalf("agents = %#v, %v", agents, err)
 	}
 	if err := repositoryA.SaveEncryptedConnection(context.Background(), "owner-a", "github", "v1:ciphertext-only"); err != nil {
 		t.Fatal(err)
@@ -840,28 +834,6 @@ func TestSQLCloudRepositoryPersistsAcrossReconstructionAndScopesOwners(t *testin
 	}
 	if err := store.Close(); err != nil {
 		t.Fatal(err)
-	}
-}
-
-func TestSQLCloudRepositoryPublishesAgentWorkspaceWithCompareAndSwap(t *testing.T) {
-	store, err := openSQLStore(Config{Driver: StorageDriverSQLite, SQLitePath: filepath.Join(t.TempDir(), "cloud-publication.db"), Migrations: "auto"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer store.Close()
-	repository := &SQLCloudRepository{db: store.db, driver: store.driver, now: time.Now}
-	workspace := models.WorkspaceConfig{ID: "agent-workspace", Name: "First", OwnerUserID: "owner", Sources: models.SourceList()}
-	published, conflict, err := repository.PublishAgentWorkspace(context.Background(), "owner", workspace, 0)
-	if err != nil || conflict || published.CloudPublicationRevision != 1 {
-		t.Fatalf("first publish=%#v conflict=%v err=%v", published, conflict, err)
-	}
-	workspace.Name = "Stale overwrite"
-	if _, conflict, err := repository.PublishAgentWorkspace(context.Background(), "owner", workspace, 0); err != nil || !conflict {
-		t.Fatalf("stale publish conflict=%v err=%v", conflict, err)
-	}
-	loaded, ok, err := repository.GetWorkspace(context.Background(), "owner", workspace.ID)
-	if err != nil || !ok || loaded.Name != "First" || loaded.CloudPublicationRevision != 1 {
-		t.Fatalf("stale overwrite leaked workspace=%#v ok=%v err=%v", loaded, ok, err)
 	}
 }
 

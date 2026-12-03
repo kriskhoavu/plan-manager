@@ -262,12 +262,13 @@ func TestCloudOauth2ProxyMutationsRelyOnProxyCsrf(t *testing.T) {
 	handler := withTestRuntime(apiHandler, testCloudRuntimeConfig()).Routes()
 
 	response := httptest.NewRecorder()
-	request := httptest.NewRequest(http.MethodPost, "/api/agents/connect-token", strings.NewReader(`{}`))
-	request.Header.Set("X-Auth-Request-User", "viewer")
-	request.Header.Set("X-Auth-Request-Email", "viewer@example.com")
+	request := httptest.NewRequest(http.MethodPost, "/api/harness/tasks", strings.NewReader(`{}`))
+	request.Header.Set("X-Auth-Request-User", "admin")
+	request.Header.Set("X-Auth-Request-Email", "admin@example.com")
 	handler.ServeHTTP(response, request)
 
-	if response.Code != http.StatusOK {
+	// 503: this API has no harness, so the request got past authorization without a CSRF header.
+	if response.Code != http.StatusServiceUnavailable {
 		t.Fatalf("status = %d body = %s", response.Code, response.Body.String())
 	}
 }
@@ -293,7 +294,6 @@ func testCloudRuntimeConfig() system.RuntimeConfig {
 		AdminUsers:        []string{"admin@example.com"},
 		TrustedProxyCIDRs: []string{"192.0.2.0/24"},
 		Capabilities:      map[models.Capability]bool{models.CapabilityRead: true},
-		Agent:             models.AgentConnection{Available: false, Status: "offline"},
 	}
 	return config
 }

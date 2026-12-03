@@ -17,7 +17,7 @@ R1 Cloud is headless ──▶ R2 remove agent-backed ──▶ R3 remove remote
 | Phase | Name                     | Track    | Status  | Verification                        |
 |-------|--------------------------|----------|---------|-------------------------------------|
 | R1    | Cloud is headless        | Backend  | Done    | `make verify`                       |
-| R2    | Remove agent-backed      | Backend  | Pending | `make verify`                       |
+| R2    | Remove agent-backed      | Backend  | Done    | `make verify`                       |
 | R3    | Remove remote snapshot   | Backend  | Pending | `make verify`, `make test-postgres` |
 | R4    | UI                       | Frontend | Pending | `make verify`                       |
 | R5    | Stack, docs and wiki     | Docs     | Pending | `make verify`, a Cloud stack run    |
@@ -44,12 +44,12 @@ R1 Cloud is headless ──▶ R2 remove agent-backed ──▶ R3 remove remote
 
 ### Deliverables
 
-- [ ] Delete `internal/agent/`, `runAgent` and the `agent` subcommand in `cmd/kode-stream/main.go`.
-- [ ] Delete `/api/agents/channel`, `/api/agents/connect-token`, `/api/agents`, `/api/workspaces/from-agent` and
+- [x] Delete `internal/agent/`, `runAgent` and the `agent` subcommand in `cmd/kode-stream/main.go`.
+- [x] Delete `/api/agents/channel`, `/api/agents/connect-token`, `/api/agents`, `/api/workspaces/from-agent` and
       `POST /api/workspaces/:id/commands`, with their handlers, the agent store and the command envelope.
-- [ ] Delete `agent_backed`, `cloud_agent` and their branches in `action_capabilities.go`, `registry_validate.go`,
+- [x] Delete `agent_backed`, `cloud_agent` and their branches in `action_capabilities.go`, `registry_validate.go`,
       `canvas/projector.go` and the API.
-- [ ] Update the route inventory test.
+- [x] Update the route inventory test.
 
 ## Phase R3 — Remove remote snapshot
 

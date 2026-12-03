@@ -41,7 +41,6 @@ type RuntimeConfig struct {
 	User              *models.CloudUser          `json:"user,omitempty"`
 	Role              models.CloudRole           `json:"role"`
 	Capabilities      map[models.Capability]bool `json:"capabilities"`
-	Agent             models.AgentConnection     `json:"agent"`
 }
 
 func ResolveRuntimeConfig() (RuntimeConfig, error) {
@@ -84,21 +83,18 @@ func ResolveRuntimeConfigFromEnv(getenv func(string) string) (RuntimeConfig, err
 		WorkspacesFile:    strings.TrimSpace(getenv(EnvWorkspacesFile)),
 		Role:              models.CloudRoleAdmin,
 		Capabilities:      defaultCapabilities(mode),
-		Agent:             models.AgentConnection{Available: mode == models.RuntimeModeLocal, Status: "unsupported"},
 	}
 	if mode == models.RuntimeModeLocal {
 		if config.WorkspacesFile != "" {
 			return RuntimeConfig{}, fmt.Errorf("%s requires %s=cloud", EnvWorkspacesFile, EnvRuntimeMode)
 		}
 		config.AuthMode = "local"
-		config.Agent.Status = "local"
 		return config, nil
 	}
 	if config.AuthMode == "" {
 		config.AuthMode = "oauth2_proxy"
 	}
 	config.Role = ""
-	config.Agent = models.AgentConnection{Available: false, Status: "offline"}
 	return config, nil
 }
 

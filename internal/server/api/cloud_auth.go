@@ -44,17 +44,11 @@ func (a *cloudController) cloudAuthMiddleware(policy routePolicy) gin.HandlerFun
 			return
 		}
 		if a.runtimeConfig.AuthMode != "oauth2_proxy" && policy.csrf && c.GetHeader(csrfHeader) != session.CSRFToken {
-			if strings.HasSuffix(c.FullPath(), "/commands") {
-				a.recordCloudCommand(session, c.Param("id"), "unknown", models.AuditStatusBlocked, "Cloud command was blocked")
-			}
 			ginJSON(c, http.StatusForbidden, map[string]string{"error": "CSRF token is required", "code": "forbidden"})
 			c.Abort()
 			return
 		}
 		if !roleCanAccess(session.User.Role, policy) {
-			if strings.HasSuffix(c.FullPath(), "/commands") {
-				a.recordCloudCommand(session, c.Param("id"), "unknown", models.AuditStatusBlocked, "Cloud command was blocked")
-			}
 			ginJSON(c, http.StatusForbidden, map[string]string{"error": "role cannot access this route", "code": "forbidden"})
 			c.Abort()
 			return
@@ -248,4 +242,25 @@ func roleCapabilities(role models.CloudRole) map[models.Capability]bool {
 		models.CapabilityRuntime:               false,
 		models.CapabilityVerification:          false,
 	}
+}
+
+func cloudHostedExecutionRoute(method, path string) bool {
+	if method == http.MethodGet || method == http.MethodHead || method == http.MethodOptions {
+		return false
+	}
+	// A Cloud server runs the harness itself, in the hosted workspaces it cloned.
+	if strings.HasPrefix(path, "/api/harness/") {
+		return false
+	}
+	if strings.Contains(path, "/auth/") {
+		return false
+	}
+	return strings.Contains(path, "/git/") ||
+		strings.Contains(path, "/files") ||
+		strings.Contains(path, "/ai-sessions") ||
+		strings.Contains(path, "/verification-") ||
+		strings.Contains(path, "/runtime") ||
+		strings.HasSuffix(path, "/scan") ||
+		strings.Contains(path, "/harness/") ||
+		strings.Contains(path, "/system/")
 }

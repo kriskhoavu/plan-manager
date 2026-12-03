@@ -92,8 +92,7 @@ func (a *workspaceController) createWorkspace(w http.ResponseWriter, r *http.Req
 		writeError(w, http.StatusBadRequest, "invalid JSON body")
 		return
 	}
-	if a.runtimeConfig.Mode == models.RuntimeModeCloud {
-		a.createCloudRemoteSnapshotWorkspace(w, r, input)
+	if a.rejectCloudBrowserWorkspaceRegistration(w, input) {
 		return
 	}
 	result, err := a.workspaces.CreateWithResult(input)

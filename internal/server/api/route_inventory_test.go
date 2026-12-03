@@ -21,8 +21,8 @@ func TestRouteManifestMatchesRegisteredAPIInventory(t *testing.T) {
 	}
 
 	manifest := routeManifest(apiHandler)
-	if got := len(manifest); got != 168 {
-		t.Fatalf("API route baseline = %d, want 168", got)
+	if got := len(manifest); got != 163 {
+		t.Fatalf("API route baseline = %d, want 163", got)
 	}
 	expected := make(map[string]routeSpec, len(manifest))
 	owners := map[string]bool{}
@@ -31,8 +31,6 @@ func TestRouteManifestMatchesRegisteredAPIInventory(t *testing.T) {
 		http.MethodGet + " /api/auth/login":                        true,
 		http.MethodGet + " /api/auth/callback":                     true,
 		http.MethodPost + " /api/auth/logout":                      true,
-		http.MethodGet + " /api/agents/channel":                    true,
-		http.MethodPost + " /api/workspaces/from-agent":            true,
 		http.MethodGet + " /api/harness/bot/status":                true,
 		http.MethodGet + " /api/harness/bot/queue":                 true,
 		http.MethodGet + " /api/harness/bot/approvals":             true,
@@ -81,7 +79,7 @@ func TestRouteManifestMatchesRegisteredAPIInventory(t *testing.T) {
 		}
 	}
 
-	for _, owner := range []string{"health", "cloud-auth", "cloud-agent", "cloud-workspace", "cloud-command", "cloud-snapshot", "audit", "navigation", "system", "storage", "canvas", "state", "search", "ai", "workspace", "workspace-files", "workspace-search", "workspace-health", "item", "item-search", "jira", "knowledge", "verification", "git", "workspace-stream", "harness", "harness-bot"} {
+	for _, owner := range []string{"health", "cloud-auth", "cloud-snapshot", "audit", "navigation", "system", "storage", "canvas", "state", "search", "ai", "workspace", "workspace-files", "workspace-search", "workspace-health", "item", "item-search", "jira", "knowledge", "verification", "git", "workspace-stream", "harness", "harness-bot"} {
 		if !owners[owner] {
 			t.Errorf("route family %q owns no manifest route", owner)
 		}

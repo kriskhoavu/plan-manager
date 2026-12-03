@@ -7,7 +7,6 @@ import (
 
 type cloudController struct {
 	runtimeConfig system.RuntimeConfig
-	agents        *cloudAgentStore
 	workspaces    *cloudWorkspaceStore
 	providers     *cloudProviderStore
 	audit         audit.Repository

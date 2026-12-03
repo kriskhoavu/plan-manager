@@ -141,7 +141,7 @@ func New(deps Dependencies) *API {
 	workspaceFiles := appworkspace.NewWorkspaceFileService(deps.WorkspaceRepository, workspaceFileAccess, deps.Git, deps.Audit, refresher)
 	contentSearch := appsearch.NewContentSearchService(deps.WorkspaceRepository, deps.ItemRepository, workspaceFileAccess)
 	recorder := auditRecorder{repository: deps.Audit, reader: auditReader}
-	cloud := &cloudController{runtimeConfig: runtimeConfig, agents: newCloudAgentStore(time.Now, deps.CloudPersistence), workspaces: cloudWorkspaces, providers: newCloudProviderStore(deps.CloudPersistence, runtimeConfig.CookieSecret), audit: deps.Audit, available: true}
+	cloud := &cloudController{runtimeConfig: runtimeConfig, workspaces: cloudWorkspaces, providers: newCloudProviderStore(deps.CloudPersistence, runtimeConfig.CookieSecret), audit: deps.Audit, available: true}
 	knowledge := &knowledgeController{knowledge: deps.Knowledge}
 	aiSessionsController := &aiController{aiSessions: deps.AISessions, runtimeConfig: runtimeConfig, cloudWorkspaces: cloudWorkspaces}
 	return &API{
@@ -181,7 +181,7 @@ func (a *API) Routes() http.Handler {
 // Each controller owns its unavailable-service response, so partial fixtures stay safe.
 func (a *API) initializeControllers() {
 	if a.cloud == nil {
-		a.cloud = &cloudController{runtimeConfig: a.runtimeConfig, agents: newCloudAgentStore(time.Now), workspaces: newCloudWorkspaceStore(), providers: newCloudProviderStore(nil, "")}
+		a.cloud = &cloudController{runtimeConfig: a.runtimeConfig, workspaces: newCloudWorkspaceStore(), providers: newCloudProviderStore(nil, "")}
 	}
 	if a.workspace == nil {
 		a.workspace = &workspaceController{runtimeConfig: a.runtimeConfig, cloudWorkspaces: a.cloud.workspaces, cloudProviders: a.cloud.providers}

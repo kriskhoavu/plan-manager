@@ -134,10 +134,6 @@ func (s *cloudProviderStore) integration(ctx context.Context, userID string, wor
 
 type remoteSnapshotAdapter struct{ providers *cloudProviderStore }
 
-func (a remoteSnapshotAdapter) Command(_ cloudSession, _ models.WorkspaceConfig, _ cloudCommandInput) (models.CommandResult, int, string) {
-	return models.CommandResult{}, 0, "remote snapshot workspaces support read-only snapshot access; Cloud cannot run file, Git, terminal, AI, runtime, or verification commands"
-}
-
 func (a remoteSnapshotAdapter) Resolve(ctx context.Context, session cloudSession, workspace models.WorkspaceConfig) (models.WorkspaceConfig, provider.GitProviderIntegration, error) {
 	integration, err := a.providers.integration(ctx, session.User.ID, workspace)
 	if err != nil {

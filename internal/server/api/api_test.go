@@ -924,10 +924,6 @@ func TestStateRoutePreservesCountsAndVersionContract(t *testing.T) {
 	if capabilities["terminal"] != true || capabilities["verification"] != true {
 		t.Fatalf("unexpected capabilities: %#v", capabilities)
 	}
-	agent := emptyState["agent"].(map[string]any)
-	if agent["available"] != true || agent["status"] != "local" {
-		t.Fatalf("unexpected agent state: %#v", agent)
-	}
 
 	updatedAt := time.Date(2026, 6, 21, 2, 3, 4, 0, time.UTC)
 	item := models.ItemDetail{ItemSummary: models.ItemSummary{
@@ -991,9 +987,6 @@ func TestZeroValueAPIRoutesReturnUnavailableForExtractedControllers(t *testing.T
 	}{
 		{name: "Health", owner: "health", method: http.MethodGet, path: "/api/health", status: http.StatusOK},
 		{name: "Cloud auth", owner: "cloud-auth", method: http.MethodGet, path: "/api/auth/login", status: http.StatusServiceUnavailable},
-		{name: "Cloud agent", owner: "cloud-agent", method: http.MethodGet, path: "/api/agents", status: http.StatusServiceUnavailable},
-		{name: "Cloud workspace", owner: "cloud-workspace", method: http.MethodPost, path: "/api/workspaces/from-agent", body: `{}`, status: http.StatusServiceUnavailable},
-		{name: "Cloud command", owner: "cloud-command", method: http.MethodPost, path: "/api/workspaces/ws/commands", body: `{}`, status: http.StatusServiceUnavailable},
 		{name: "Cloud snapshot", owner: "cloud-snapshot", method: http.MethodGet, path: "/api/workspaces/ws/snapshot", status: http.StatusServiceUnavailable},
 		{name: "Audit", owner: "audit", method: http.MethodGet, path: "/api/audit-events", status: http.StatusOK},
 		{name: "Navigation", owner: "navigation", method: http.MethodPost, path: "/api/saved-filters", body: `{}`, status: http.StatusServiceUnavailable},

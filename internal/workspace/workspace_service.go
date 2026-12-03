@@ -25,7 +25,6 @@ type StateResult struct {
 	User           *models.CloudUser          `json:"user,omitempty"`
 	Role           models.CloudRole           `json:"role,omitempty"`
 	Capabilities   map[models.Capability]bool `json:"capabilities,omitempty"`
-	Agent          models.AgentConnection     `json:"agent"`
 }
 
 type SourceStructureSaveResult struct {

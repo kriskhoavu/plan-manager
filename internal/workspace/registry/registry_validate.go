@@ -139,9 +139,7 @@ func normalizeWorkspace(workspace models.WorkspaceConfig) models.WorkspaceConfig
 	if workspace.Sources == nil {
 		workspace.Sources = []models.WorkspaceSource{}
 	}
-	if workspace.Location != models.WorkspaceLocationCloudAgent {
-		workspace.Location = models.WorkspaceLocationLocalPath
-	}
+	workspace.Location = models.WorkspaceLocationLocalPath
 	workspace.RegistrationMode = normalizeRegistrationMode(workspace.RegistrationMode)
 	if workspace.RegistrationMode != models.WorkspaceRegistrationModeRemoteClone {
 		workspace.RemoteURL = ""

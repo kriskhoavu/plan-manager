@@ -15,12 +15,12 @@ func TestResolveRuntimeConfigDefaultsToLocalLoopback(t *testing.T) {
 	if config.Mode != models.RuntimeModeLocal || config.BindAddress != "127.0.0.1" {
 		t.Fatalf("config = %#v", config)
 	}
-	if !config.Capabilities[models.CapabilityTerminal] || !config.Agent.Available || config.Agent.Status != "local" {
-		t.Fatalf("local capabilities/agent = %#v %#v", config.Capabilities, config.Agent)
+	if !config.Capabilities[models.CapabilityTerminal] {
+		t.Fatalf("local capabilities = %#v", config.Capabilities)
 	}
 }
 
-func TestResolveRuntimeConfigCloudDefaultsToPublicBindAndAgentOffline(t *testing.T) {
+func TestResolveRuntimeConfigCloudDefaultsToPublicBind(t *testing.T) {
 	config, err := ResolveRuntimeConfigFromEnv(func(key string) string {
 		switch key {
 		case EnvRuntimeMode:
@@ -44,8 +44,8 @@ func TestResolveRuntimeConfigCloudDefaultsToPublicBindAndAgentOffline(t *testing
 	if config.Mode != models.RuntimeModeCloud || config.BindAddress != "0.0.0.0" {
 		t.Fatalf("config = %#v", config)
 	}
-	if config.Capabilities[models.CapabilityTerminal] || config.Capabilities[models.CapabilityGit] || config.Agent.Available || config.Agent.Status != "offline" {
-		t.Fatalf("cloud capabilities/agent = %#v %#v", config.Capabilities, config.Agent)
+	if config.Capabilities[models.CapabilityTerminal] || config.Capabilities[models.CapabilityGit] {
+		t.Fatalf("cloud capabilities = %#v", config.Capabilities)
 	}
 	if config.AuthMode != "oauth2_proxy" || config.CookieSecret != "secret" || config.PublicURL != "https://cloud.example.com" || len(config.AdminUsers) != 2 {
 		t.Fatalf("cloud auth config = %#v", config)

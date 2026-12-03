@@ -12,9 +12,9 @@ func TestProviderAxesSeparateRuntimeWorkspaceAndDatastore(t *testing.T) {
 		t.Fatalf("local axes = %#v", local)
 	}
 
-	agent := ProviderAxes(models.RuntimeModeCloud, models.AppStateDatastorePostgres, models.WorkspaceConfig{AccessMode: models.WorkspaceAccessModeAgentBacked, Location: models.WorkspaceLocationCloudAgent})
-	if agent.Topology != models.DeploymentTopologyCloudControlPlane || agent.ContentProvider != models.WorkspaceContentProviderAgentCheckout || agent.ExecutionProvider != models.WorkspaceExecutionProviderCloudAgent || agent.Datastore != models.AppStateDatastorePostgres {
-		t.Fatalf("agent axes = %#v", agent)
+	hosted := ProviderAxes(models.RuntimeModeCloud, models.AppStateDatastorePostgres, models.WorkspaceConfig{AccessMode: models.WorkspaceAccessModeHosted})
+	if hosted.Topology != models.DeploymentTopologyCloudControlPlane || hosted.ContentProvider != models.WorkspaceContentProviderLocalCheckout || hosted.ExecutionProvider != models.WorkspaceExecutionProviderLocalProcess || hosted.Datastore != models.AppStateDatastorePostgres {
+		t.Fatalf("hosted axes = %#v", hosted)
 	}
 
 	snapshot := ProviderAxes(models.RuntimeModeCloud, models.AppStateDatastorePostgres, models.WorkspaceConfig{AccessMode: models.WorkspaceAccessModeRemoteSnapshot})
@@ -60,9 +60,9 @@ func TestResolveActionCapabilitiesDistinguishesBlockedStates(t *testing.T) {
 			reason: "execution_provider_missing",
 		},
 		{
-			name: "unavailable agent",
+			name: "unavailable execution",
 			input: ActionCapabilityInput{
-				Axes:               ProviderAxes(models.RuntimeModeCloud, models.AppStateDatastorePostgres, models.WorkspaceConfig{AccessMode: models.WorkspaceAccessModeAgentBacked, Location: models.WorkspaceLocationCloudAgent}),
+				Axes:               ProviderAxes(models.RuntimeModeCloud, models.AppStateDatastorePostgres, models.WorkspaceConfig{AccessMode: models.WorkspaceAccessModeHosted}),
 				ContentAvailable:   true,
 				ExecutionAvailable: false,
 				Writable:           true,

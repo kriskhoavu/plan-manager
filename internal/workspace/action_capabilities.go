@@ -29,11 +29,6 @@ func ProviderAxes(mode models.RuntimeMode, datastore models.AppStateDatastore, w
 	if workspace.AccessMode == models.WorkspaceAccessModeRemoteSnapshot || workspace.Location == models.WorkspaceLocationCloudRemoteSnapshot {
 		axes.ContentProvider = models.WorkspaceContentProviderProviderSnapshot
 		axes.ExecutionProvider = models.WorkspaceExecutionProviderNone
-		return axes
-	}
-	if workspace.Location == models.WorkspaceLocationCloudAgent || (mode == models.RuntimeModeCloud && workspace.AccessMode == models.WorkspaceAccessModeAgentBacked) {
-		axes.ContentProvider = models.WorkspaceContentProviderAgentCheckout
-		axes.ExecutionProvider = models.WorkspaceExecutionProviderCloudAgent
 	}
 	return axes
 }
@@ -131,7 +126,7 @@ func resolveVerificationRun(input ActionCapabilityInput) models.ActionCapability
 
 func contentSupported(provider models.WorkspaceContentProvider) bool {
 	switch provider {
-	case models.WorkspaceContentProviderLocalCheckout, models.WorkspaceContentProviderAgentCheckout, models.WorkspaceContentProviderProviderSnapshot:
+	case models.WorkspaceContentProviderLocalCheckout, models.WorkspaceContentProviderProviderSnapshot:
 		return true
 	default:
 		return false
@@ -139,7 +134,7 @@ func contentSupported(provider models.WorkspaceContentProvider) bool {
 }
 
 func executionSupported(provider models.WorkspaceExecutionProvider) bool {
-	return provider == models.WorkspaceExecutionProviderLocalProcess || provider == models.WorkspaceExecutionProviderCloudAgent
+	return provider == models.WorkspaceExecutionProviderLocalProcess
 }
 
 func authorized(policy map[models.Capability]bool, capability models.Capability) bool {
