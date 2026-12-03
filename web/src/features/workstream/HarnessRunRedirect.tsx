@@ -13,16 +13,19 @@ export function HarnessRunRedirect({ runId, onResolved, onMissing, onBack }: { r
 		const controller = new AbortController();
 		setTicket(undefined);
 		(async () => {
+			let task: HarnessTask;
 			try {
-				const detail = await api.harnessRun(runId, controller.signal);
-				const checkout = await api.loadWorkstreamCheckout(detail.task.workspaceId, {}, controller.signal);
-				const key = taskJoinKey(detail.task);
-				const item = checkout.items.find((candidate) => itemJoinKey(candidate) === key);
-				if (controller.signal.aborted) return;
-				if (item) handlers.current.onResolved(item.id); else setTicket(detail.task);
+				task = (await api.harnessRun(runId, controller.signal)).task;
 			} catch {
 				if (!controller.signal.aborted) handlers.current.onMissing();
+				return;
 			}
+			// Cloud mode refuses the checkout, and a task may have no card: the run's own page shows it then.
+			const item = await api.loadWorkstreamCheckout(task.workspaceId, {}, controller.signal)
+				.then((checkout) => checkout.items.find((candidate) => itemJoinKey(candidate) === taskJoinKey(task)))
+				.catch(() => undefined);
+			if (controller.signal.aborted) return;
+			if (item) handlers.current.onResolved(item.id); else setTicket(task);
 		})();
 		return () => controller.abort();
 	}, [runId]);

@@ -9,11 +9,11 @@ const theTask = task('PM-7', { workspaceId: 'ws', runId: 'run-7' });
 const detail = { run: run('run-7', theTask.id, { workspaceId: 'ws' }), task: theTask, stages: [], agentRuns: [], approvals: [] };
 const checkout = (identifiers: string[]) => ({ workspaceId: 'ws', branch: 'main', selectedBranch: 'main', branchRef: 'refs/heads/main', commit: '', currentCheckoutBranch: 'main', sourceMode: 'working_tree', mode: 'working_tree', editable: true, scannedAt: '', itemCount: identifiers.length, warnings: [], items: identifiers.map((identifier) => ({ id: `item-${identifier}`, workspaceId: 'ws', workspaceName: 'Sample', branch: 'main', scope: 'platform', identifier, title: identifier, status: 'draft', tags: [], metadataSource: 'plan.yaml' })) });
 
-function stub(items: string[], runOk = true) {
+function stub(items: string[], runOk = true, checkoutOk = true) {
 	vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => {
 		const url = String(input);
 		if (url === '/api/harness/runs/run-7') return Promise.resolve({ ok: runOk, status: runOk ? 200 : 404, json: async () => (runOk ? detail : { error: 'no such run', code: 'not_found' }) });
-		if (url === '/api/workspaces/ws/workstream/checkout') return Promise.resolve({ ok: true, json: async () => checkout(items) });
+		if (url === '/api/workspaces/ws/workstream/checkout') return Promise.resolve(checkoutOk ? { ok: true, json: async () => checkout(items) } : { ok: false, status: 403, json: async () => ({ error: 'forbidden' }) });
 		return Promise.resolve({ ok: false, status: 404, json: async () => ({}) });
 	}));
 }
@@ -36,6 +36,16 @@ describe('HarnessRunRedirect', () => {
 		expect(await screen.findByRole('region', { name: 'Harness run, full width' })).toHaveTextContent('Jira ticket');
 		fireEvent.click(screen.getByRole('button', { name: 'Back to the board' }));
 		expect(onBack).toHaveBeenCalled();
+		expect(onMissing).not.toHaveBeenCalled();
+	});
+
+	it('shows the run whole when the checkout is refused, as in Cloud mode', async () => {
+		stub(['PM-7'], true, false);
+		const onResolved = vi.fn();
+		const onMissing = vi.fn();
+		render(<HarnessRunRedirect runId="run-7" onResolved={onResolved} onMissing={onMissing} onBack={vi.fn()} />);
+		expect(await screen.findByRole('region', { name: 'Harness run, full width' })).toBeInTheDocument();
+		expect(onResolved).not.toHaveBeenCalled();
 		expect(onMissing).not.toHaveBeenCalled();
 	});
 
