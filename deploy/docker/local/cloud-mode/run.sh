@@ -10,6 +10,9 @@ COOKIE_SECRET="${KODE_STREAM_COOKIE_SECRET:-local-kode-stream-cookie-secret}"
 ADMIN_USERS="${KODE_STREAM_ADMIN_USERS:-$ADMIN_EMAIL}"
 STORAGE_OPTION="${KODE_STREAM_STORAGE_OPTION:-database}"
 SANDBOX="${KODE_STREAM_CLOUD_SANDBOX:-$ROOT_DIR/.run/cloud-sandbox}"
+# fake runs the stand-in engine. claude runs the image's Claude Code with the token in CLAUDE_ENV.
+ENGINE="${KODE_STREAM_CLOUD_ENGINE:-${ENGINE:-fake}}"
+CLAUDE_ENV="${KODE_STREAM_CLOUD_CLAUDE_ENV:-$ROOT_DIR/.run/cloud-claude.env}"
 
 log() { printf '[kode-stream-cloud] %s\n' "$*"; }
 die() {
@@ -32,13 +35,24 @@ wait_for_health() {
     sleep "$delay"
   done
   printf 'Cloud health check did not pass after %s attempts.\n' "$attempts" >&2
-  docker compose -f "$COMPOSE_FILE" ps >&2 || true
+  "${compose[@]}" ps >&2 || true
   exit 1
 }
 
 for cmd in docker curl python3; do
   command -v "$cmd" >/dev/null 2>&1 || die 1 "Missing required command: $cmd"
 done
+compose=(docker compose -f "$COMPOSE_FILE")
+case "$ENGINE" in
+fake) ;;
+claude)
+  [[ -s "$CLAUDE_ENV" ]] ||
+    die 2 "ENGINE=claude needs $CLAUDE_ENV with the line CLAUDE_CODE_OAUTH_TOKEN=<token> (from claude setup-token)."
+  export KODE_STREAM_CLOUD_CLAUDE_ENV="$CLAUDE_ENV"
+  compose+=(-f "$(dirname "$COMPOSE_FILE")/compose.claude.yaml")
+  ;;
+*) die 2 "ENGINE must be fake or claude; got $ENGINE." ;;
+esac
 [[ "$STORAGE_OPTION" == "database" ]] ||
   die 2 "Cloud mode requires KODE_STREAM_STORAGE_OPTION=database; got $STORAGE_OPTION."
 
@@ -53,12 +67,12 @@ export KODE_STREAM_CLOUD_SANDBOX="$SANDBOX"
 # The server hosts the harness sandbox. Its bare remote stands in for the Git host.
 [[ -d "$SANDBOX/remote.git" ]] || "$ROOT_DIR/scripts/harness-sandbox.sh" init "$SANDBOX" >/dev/null
 
-log "Starting the Cloud stack (sandbox: $SANDBOX)"
-docker compose -f "$COMPOSE_FILE" up -d --build
+log "Starting the Cloud stack (engine: $ENGINE, sandbox: $SANDBOX)"
+"${compose[@]}" up -d --build
 wait_for_health "$CLOUD_URL"
 
 # Inside the network, the server trusts the identity headers OAuth2Proxy would send.
-api=(docker compose -f "$COMPOSE_FILE" run --rm --no-deps -T --entrypoint curl kode-stream -fsS
+api=("${compose[@]}" run --rm --no-deps -T --entrypoint curl kode-stream -fsS
   -H "X-Auth-Request-User: $ADMIN_SUBJECT" -H "X-Auth-Request-Email: $ADMIN_EMAIL" -H "Content-Type: application/json")
 settings="$("${api[@]}" http://kode-stream:4317/api/harness/settings)"
 settings="$(printf '%s' "$settings" | python3 -c 'import json, sys; s = json.load(sys.stdin); s["enabled"] = True; print(json.dumps(s))')"

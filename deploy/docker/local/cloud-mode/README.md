@@ -39,6 +39,19 @@ curl -s -H "Authorization: Bearer local-cloud-bot-token" http://kode-stream.loca
 `scripts/harness-sandbox.sh next .run/cloud-sandbox` adds the next task. `KODE_STREAM_KEYCLOAK_PORT` moves Keycloak
 off port 8081 when another stack holds it. The browser sign-in then fails, and the bot routes still work.
 
+## Run With Claude Code
+
+`ENGINE=claude` runs the image's real Claude Code instead of `sandbox/fake-claude`. Each run spends from your Claude
+plan, inside the harness's daily budget.
+
+1. Run `claude setup-token` and copy the token it prints.
+2. Write it to `.run/cloud-claude.env` as one line, `CLAUDE_CODE_OAUTH_TOKEN=<token>`. `.run/` is gitignored.
+   `KODE_STREAM_CLOUD_CLAUDE_ENV` names another file.
+3. Run `make up STACK=cloud ENGINE=claude`.
+
+`compose.claude.yaml` drops the fake engine's mount and reads the token file. `make up STACK=cloud` without `ENGINE`
+runs the fake engine again.
+
 ## Open It
 
 | URL                                 | What                                       |
