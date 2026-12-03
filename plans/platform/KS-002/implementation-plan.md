@@ -17,8 +17,8 @@ C1 the image ──▶ C2 the release build ──▶ C3 docs
 | Phase | Name              | Repository              | Status  | Verification                       |
 |-------|-------------------|-------------------------|---------|------------------------------------|
 | C1    | The image         | Kode Stream             | Done    | `make verify`, `make image-check`  |
-| C2    | The release build | deployment              | Pending | `make verify`                      |
-| C3    | Docs              | Kode Stream, deployment | Pending | `make verify` in each              |
+| C2    | The release build | deployment              | Done    | `make verify`                      |
+| C3    | Docs              | Kode Stream, deployment | Done    | `make verify` in each              |
 
 ## Terminology Lock
 
@@ -49,24 +49,24 @@ C1 the image ──▶ C2 the release build ──▶ C3 docs
 
 ### Deliverables
 
-- [ ] `scripts/ci/images.sh`: an optional fourth column of `KEY=VALUE` build arguments, passed as `--build-arg`. Add
+- [x] `scripts/ci/images.sh`: an optional fourth column of `KEY=VALUE` build arguments, passed as `--build-arg`. Add
       `kode-stream deploy/docker/image/kode-stream/Dockerfile fen-kode-stream RUNTIME_BASE=eclipse-temurin:25-jdk@<digest>`
       and `kode-stream` to `FEN_REPOSITORIES`.
-- [ ] `scripts/ci/fen-build.sh` passes the column. `fen-promote.sh` needs no change: it retags every name.
-- [ ] `jenkinsPipelines/ci/Jenkinsfile` checks Kode Stream out from its GitHub URL at `master`, with no credential,
+- [x] `scripts/ci/fen-build.sh` passes the column. `fen-promote.sh` needs no change: it retags every name.
+- [x] `jenkinsPipelines/ci/Jenkinsfile` checks Kode Stream out from its GitHub URL at `master`, with no credential,
       into `planes/kode-stream`.
-- [ ] `scripts/verify/render/release.sh` expects 11 images.
+- [x] `scripts/verify/render/release.sh` expects 11 images.
 
 ## Phase C3 — Docs
 
 ### Deliverables
 
-- [ ] Kode Stream `deploy/headless-harness.md`, **The Image**: the path is `deploy/docker/image/kode-stream/`, the image
+- [x] Kode Stream `deploy/headless-harness.md`, **The Image**: the path is `deploy/docker/image/kode-stream/`, the image
       holds both CLIs, and `RUNTIME_BASE` adds a toolchain.
-- [ ] Kode Stream `deploy/docker/` README or the local stacks' READMEs: what works in a container with and without a
+- [x] Kode Stream `deploy/README.md` (**The Image**) and the Local stack's README: what works in a container with and without a
       credential, per mode.
-- [ ] Deployment `README.md`: `fen-kode-stream` in **Building a version**, and the build-argument column.
-- [ ] Mark the plan done.
+- [x] Deployment `README.md`: `fen-kode-stream` in **Building a version**, and the build-argument column.
+- [x] Mark the plan done.
 
 ## Stop Points
 

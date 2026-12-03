@@ -7,13 +7,25 @@ image, the workspaces file and the harness settings.
 
 ## The Image
 
-The stock image in `docker/image/kode-stream/` holds Kode Stream, Git and curl. A Cloud deployment builds its own
-image from it and adds:
+The image is `deploy/docker/image/kode-stream/Dockerfile`, one image for every mode. It holds Kode Stream, Git, curl,
+bash, Node 24, Claude Code (`claude`) and Codex (`codex`). Each CLI is pinned by version in an `ARG`
+(`CLAUDE_CODE_VERSION`, `CODEX_VERSION`). OpenCode is not in it.
 
-- The coding CLIs its workspaces use: Claude Code (`claude`), Codex (`codex`) or OpenCode (`opencode`).
-- Each workspace's toolchain, so the harness can run the workspace's tests. A Go workspace needs Go, for example.
+The user is uid 10001, with shell `/bin/bash` and home `/home/kode-stream`, which it owns. Both CLIs keep their state
+under the home. The data directory is `/var/lib/kode-stream`.
 
-The image holds no credential. The deployment passes each one as an environment variable.
+The harness runs each workspace's tests, so the workspace's toolchain must be in the image. `RUNTIME_BASE` names the
+runtime stage's base image, `debian:bookworm-slim` by default. Pass any apt-based image that holds the toolchain:
+
+```bash
+docker build --file deploy/docker/image/kode-stream/Dockerfile \
+  --build-arg RUNTIME_BASE=eclipse-temurin:25-jdk@sha256:<digest> --tag kode-stream:jdk .
+```
+
+`make image-check` builds both bases and runs each tool as uid 10001. It probes the host's native platform only.
+
+The image holds no credential and no workspace. The deployment passes each credential as an environment variable.
+Codex's sandbox needs unprivileged user namespaces, which a container runtime may refuse.
 
 ## Environment
 

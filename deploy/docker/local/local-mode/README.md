@@ -25,7 +25,9 @@ Register `/workspace` or a subdirectory in the app. The container needs write ac
 ## Container Limits
 
 - Git is in the image, but credentials are not. Provide them before any authenticated Git operation.
-- The host terminal, host AI CLIs, native file dialogs and path reveal are not available.
+- The image holds Claude Code and Codex, signed in to nothing. The stack mounts no CLI home and passes no token, so an
+  AI session or a harness run fails at the provider. See [the image](../../../README.md#the-image).
+- The host terminal, native file dialogs and path reveal are not available.
 - `/api/health` reports database status only. A `datadir` container answers 503 there and never reports healthy,
   although it serves normally. `make health` probes the app root instead.
 
