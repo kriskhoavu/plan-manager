@@ -16,8 +16,8 @@ Builds a sandbox for trying the harness pipeline without an issue tracker or a p
   <dir>/tasks       the local task folder; one Markdown file per task
 
 Usage:
-  scripts/harness-sandbox.sh init [dir]   create the sandbox and SANDBOX-1
-  scripts/harness-sandbox.sh next [dir]   reset the sandbox, add the next task
+  scripts/harness-sandbox.sh init [dir]   create the sandbox and SANDBOX-1, with its plan
+  scripts/harness-sandbox.sh next [dir]   reset the sandbox, add the next task and its plan
   scripts/harness-sandbox.sh status [dir] print the paths and the settings
 
 dir defaults to $HARNESS_SANDBOX, else ~/kode-stream-sandbox.
@@ -40,6 +40,47 @@ The \`greet\` package says hello. Add the matching goodbye.
 - \`go test ./...\` passes. No file outside \`greet/\` and \`plans/\` changes.
 EOF
 	echo "Added task $key: $tasks/$key.md"
+}
+
+# The task's draft plan, so the board's Plans view shows the task before the harness plans it.
+write_plan() {
+	local key="$1" plan="$repo/plans/platform/$1"
+	mkdir -p "$plan"
+	cat >"$plan/README.md" <<EOF
+# $key: Add a Goodbye function
+
+## Overview
+
+The \`greet\` package says hello. This plan adds the matching goodbye. The harness rewrites this plan when it
+plans the task.
+
+## Documents
+
+- [Implementation Plan](implementation-plan.md)
+EOF
+	cat >"$plan/implementation-plan.md" <<EOF
+# Implementation Plan: $key - Add a Goodbye function
+
+## Phase 1 — Goodbye
+
+### Deliverables
+
+- [ ] \`greet.Goodbye(name string) string\` returns \`Goodbye, <name>!\`, and \`Goodbye, friend!\` for a blank name.
+- [ ] A table test in \`greet/greet_test.go\` covers both cases.
+EOF
+	cat >"$plan/plan.yaml" <<'EOF'
+plan:
+  status: draft
+EOF
+	git -C "$repo" add "plans/platform/$key"
+	git -C "$repo" -c user.name=Sandbox -c user.email=sandbox@localhost commit --quiet -m "Plan $key"
+	git -C "$repo" push --quiet origin main
+	echo "Added plan $key: $plan"
+}
+
+add_task() {
+	write_task "$1"
+	write_plan "$1"
 }
 
 next_key() {
@@ -111,7 +152,7 @@ EOF
 	git -C "$repo" -c user.name=Sandbox -c user.email=sandbox@localhost commit --quiet -m "Start the sandbox"
 	git -C "$repo" remote add origin "$remote"
 	git -C "$repo" push --quiet -u origin main
-	write_task SANDBOX-1
+	add_task SANDBOX-1
 	status
 }
 
@@ -130,7 +171,7 @@ next() {
 	for branch in $(git -C "$remote" for-each-ref --format='%(refname:short)' refs/heads/feature/); do
 		git -C "$remote" branch --quiet -D "$branch"
 	done
-	write_task "$(next_key)"
+	add_task "$(next_key)"
 }
 
 status() {
