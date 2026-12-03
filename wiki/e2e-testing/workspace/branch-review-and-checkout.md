@@ -65,4 +65,4 @@ A switch right after import may report that the imported path would be overwritt
 
 Capture Workstream before and after the switch, the review banner, the import result and the synchronized Canvas. Restore the disposable workspace through its normal cleanup and stop only processes this run started. Record passed, failed, blocked and not-run sections in the ticket-local result.
 
-The journey does not cover provider snapshots, merge or overwrite, arbitrary repository import or Cloud Agent checkout. See [[workspace-branch-context-reference]].
+The journey does not cover merge or overwrite or arbitrary repository import. See [[workspace-branch-context-reference]].

@@ -9,6 +9,7 @@ sourceRef: |
   PM-044 | Solution 01 backend
   PM-044 | Solution 03 bot contract
   KS-001 | Harness on a server
+  KS-003 | Cloud is headless
 lastVerified: 2026-12-03
 ---
 
@@ -48,7 +49,7 @@ Each role is a coding CLI run headless in the run's own git worktree: planner, p
 
 [live] A run whose tests pass waits at Review while `requireReview` is on, the default. The person opens a session in the run's worktree from the Review step in Agent Space, tries the change and edits it. Evidence: `internal/harness/pipeline.go:276`.
 
-[live] Opening that session needs the `terminal` capability. A headless server grants it to no one, so its Review step reads "Sessions are off on this server" and keeps the three decisions below. To edit by hand, a person checks the `harness/*` branch out on their own machine. Evidence: `internal/server/api/gin_routes.go:69`, `web/src/features/sessions/HarnessReviewPanel.tsx:111`.
+[live] Opening that session needs the `terminal` capability. A Cloud server grants it to no one, so its Review step reads "Sessions are off on this server" and keeps the three decisions below. To edit by hand, a person checks the `harness/*` branch out on their own machine. Evidence: `internal/server/api/gin_routes.go:69`, `web/src/features/sessions/HarnessReviewPanel.tsx:111`.
 
 - **Hand off** commits the person's changes and opens the draft pull request. It reruns the tests first if anything changed since they passed.
 - **Back to Build** and **Back to Plan** send the person's words to the Builder or Planner as a must-fix finding. The run returns to Review once its tests pass.
@@ -57,17 +58,17 @@ A gate can be decided on the Workstream board or from Webex through the bot. The
 
 ## Where It Runs
 <!-- chunkId: platform-harness-where-it-runs -->
-<!-- keywords: local mode, headless profile, hosted workspace, service identity, engine credential -->
+<!-- keywords: local mode, cloud mode, hosted workspace, service identity, engine credential -->
 
-[live] The harness runs coding CLIs on the machine that serves Kode Stream. It runs in Local mode, and on a Cloud server in the `headless` profile. On every other Cloud server its changes return 503. Evidence: `internal/harness/harness.go:168`, `internal/server/api/cloud_command.go:78`.
+[live] The harness runs coding CLIs on the machine that serves Kode Stream. It runs in Local mode and in Cloud mode, the headless server. Evidence: `internal/harness/harness.go:168`, `internal/server/server.go:203`.
 
-[live] A headless server runs the harness as one service identity. Its workspaces are hosted: `KODE_STREAM_WORKSPACES_FILE` declares them, and the server clones each one into its data directory at start, or fetches it. A workspace that fails to clone is reported unready, and the rest start. Evidence: `internal/workspace/hosted/sync.go:41`, `internal/server/server.go:204`.
+[live] A Cloud server runs the harness as one service identity. Its workspaces are hosted: `KODE_STREAM_WORKSPACES_FILE` declares them, and the server clones each one into its data directory at start, or fetches it. A workspace that fails to clone is reported unready, and the rest start. Evidence: `internal/workspace/hosted/sync.go:41`, `internal/server/server.go:203`.
 
 - The file's harness settings apply at every start. The board shows them, and saving a change to one returns 409 `declared`.
 - Each run fetches the workspace's default branch before it cuts its worktree.
 - A decision on the board records the Cloud user who made it, with channel `dashboard`.
 
-[live] On a headless server, each engine a workspace uses must find exactly one credential. None or several stops that engine, and **Needs you** names the engine and the variables found, never a value. Evidence: `internal/harness/credentials.go:19`.
+[live] On a Cloud server, each engine a workspace uses must find exactly one credential. None or several stops that engine, and **Needs you** names the engine and the variables found, never a value. Evidence: `internal/harness/credentials.go:19`.
 
 | Engine      | One of                                                                                                                      |
 |-------------|-----------------------------------------------------------------------------------------------------------------------------|

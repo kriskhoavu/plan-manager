@@ -17,28 +17,24 @@ boundaries, packages, data ownership and the main flows. Behavior details live i
 ```mermaid
 flowchart TD
   D[Choose deployment model] --> L[Local application]
-  D --> CA[Cloud control plane + Cloud Agent]
-  D --> CS[Cloud control plane + Remote Snapshot]
+  D --> C[Cloud: the headless server]
   L --> LD[datadir storage]
   L --> LDB[SQLite database storage]
-  CA --> PG[Postgres database storage]
-  CS --> PG
-  CA --> Machine[User machine: repository and local tools]
-  CS --> Provider[Read-only Git provider API at pinned commit]
+  C --> PG[Postgres database storage]
+  C --> Hosted[Hosted workspaces from the workspaces file]
+  Hosted --> Harness[Harness runs in worktrees]
 ```
 
-| Model                           | Runs on                                                    | Workspace boundary                                                                  | Storage                        |
-|---------------------------------|------------------------------------------------------------|-------------------------------------------------------------------------------------|--------------------------------|
-| Local application               | User machine (Homebrew, local build or Docker)             | Local paths and managed clones. Git, writes, terminal, AI and verification run here | `datadir` or SQLite `database` |
-| Cloud Agent-Backed              | Cloud API on a VM or container, Cloud Agent on user machine | Agent connects and publishes metadata. Command delivery returns 503                | Postgres `database`            |
-| Cloud Agentless Remote Snapshot | Cloud API on a VM or container                             | Read-only provider reads at a resolved commit. No checkout or process in Cloud      | Postgres `database`            |
+| Model             | Runs on                                        | Workspace boundary                                                                  | Storage                        |
+|-------------------|------------------------------------------------|-------------------------------------------------------------------------------------|--------------------------------|
+| Local application | User machine (Homebrew, local build or Docker) | Local paths and managed clones. Git, writes, terminal, AI and verification run here | `datadir` or SQLite `database` |
+| Cloud             | A container behind OAuth2Proxy                 | Hosted workspaces the server clones. Only the harness runs in them                  | Postgres `database`            |
 
-"Cloud mode" does not mean every workspace has an Agent. See the
-[Cloud runtime reference](../../wiki/platform/cloud-runtime-reference.md) and the
+See the [Cloud runtime reference](../../wiki/platform/cloud-runtime-reference.md) and the
 [storage reference](../../wiki/platform/storage-reference.md).
 
-Mode diagrams: [Local mode](local-mode/README.md), [Cloud mode](cloud-mode/README.md). The runtime mode is configuration and policy, not one
-`DeploymentMode` interface. `StorageProvider` and `workspaceAccessAdapter` carry what varies. See
+Mode diagrams: [Local mode](local-mode/README.md), [Cloud mode](cloud-mode/README.md). The runtime mode is configuration
+and policy, not one `DeploymentMode` interface. `StorageProvider` carries what varies in storage. See
 [deployment adapters](deployment-adapters.md).
 
 ## Code Layout
@@ -48,10 +44,10 @@ Mode diagrams: [Local mode](local-mode/README.md), [Cloud mode](cloud-mode/READM
 
 ```text
               web/src/                          internal/
-         (React frontend)          agent  ai  audit  canvas  filesystem  git  item
-                  │                jira  knowledge  navigation  provider  search
-                  │                server  storage  system  verification  workspace
-                  │                cloudstate  common  e2eresult  harness  runtime  workstream
+         (React frontend)          ai  audit  canvas  common  e2eresult  filesystem
+                  │                git  harness  item  jira  knowledge  navigation
+                  │                runtime  search  server  storage  system
+                  │                verification  workspace  workstream
                   │                                     │
                   │  npm run build → embedded           │
                   └──────────────────┬──────────────────┘
@@ -80,7 +76,7 @@ framework request objects, so their tests need no server.
 | `internal/common`       | Errors, HTTP helpers and shared DTOs                                      |
 | `internal/filesystem`   | Guarded path validation, bounded reads and writes                         |
 | `internal/storage`      | Storage option, providers, SQL migrations, status and sync                |
-| `internal/workspace`    | Registration, import, scanning, source settings, files, health            |
+| `internal/workspace`    | Registration, import, hosted workspaces, scanning, source settings, files |
 | `internal/workstream`   | Checkout board loading, commit-pinned branch review, filters              |
 | `internal/item`         | Item detail, Markdown writes, metadata, status, creation, refresh         |
 | `internal/search`       | Item search, content search and path search                               |

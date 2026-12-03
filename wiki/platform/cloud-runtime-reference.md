@@ -2,47 +2,42 @@
 slug: platform-cloud-runtime-reference
 title: Cloud Runtime Reference
 pageType: REFERENCE
-topics: cloud, authentication, agent, snapshot, authorization
-summary: Reference for Cloud authentication, Agent-backed metadata, Remote Snapshot reads, and delivery boundaries.
+topics: cloud, authentication, headless, hosted workspace, authorization
+summary: Reference for Cloud mode, the headless server - its start requirements, authentication, role capabilities and hosted workspaces.
 sourceRef: |
   PM-032 (plan retired) | Cloud runtime
-  PM-032 (plan retired) | Authentication and Agent protocol
-  PM-032 (plan retired) | Cloud user flow
   PM-032 (plan retired) | Deployment
-  PM-032 (plan retired) | Release gates
-  PM-032 (plan retired) | Component boundary
-  PM-034 (plan retired) | Remote Snapshot
   KS-001 | Headless profile
+  KS-003 | Cloud is headless
 lastVerified: 2026-12-03
 ---
 
 ## Cloud Model
 <!-- chunkId: platform-cloud-runtime-reference-cloud-model -->
-<!-- keywords: control plane, postgres, workspace access mode, trust boundary -->
+<!-- keywords: headless server, postgres, hosted workspace, workspaces file -->
 
-Cloud is a hosted control plane, not a hosted checkout or terminal. It stores workspace metadata, derived indexes, audit events and settings in Postgres. Each workspace picks one access mode.
+Cloud mode is the headless server. It clones the workspaces its workspaces file declares, runs the harness in them and serves a board where people read and decide. It stores workspace metadata, derived indexes, harness runs, audit events and settings in Postgres.
 
-| Access mode     | Needs a Cloud Agent | Repository source                     | Available now                                                     |
-|-----------------|---------------------|---------------------------------------|-------------------------------------------------------------------|
-| Agent-Backed    | Yes                 | The owner's machine                   | Agent pairing, heartbeat and workspace metadata. Commands return 503 |
-| Remote Snapshot | No                  | A Git provider at a resolved commit   | Commit-pinned metadata, tree and file reads                       |
-| Hosted          | No                  | A clone in the server's data directory | The harness, on a `headless` server                              |
+| Mode  | Users                     | Storage  | Workspaces                       | People can                                   |
+|-------|---------------------------|----------|----------------------------------|----------------------------------------------|
+| Local | One, no sign-in           | SQLite   | Paths on the machine             | Everything                                   |
+| Cloud | Many, through OAuth2Proxy | Postgres | Hosted, from the workspaces file | Read, run the harness, administer (`system`) |
 
-The Cloud API never receives an Agent-Backed checkout, SSH key, terminal transcript or provider token. Agents connect only to the Cloud API, never to Postgres. Agent-Backed records use `WorkspaceLocation=cloud_agent`. Remote Snapshot records use `cloud_remote_snapshot` and never hold a local path, agent ID, command envelope or credential.
+[live] Cloud start needs `oauth2_proxy`, Postgres and `KODE_STREAM_WORKSPACES_FILE`, and fails naming the missing one. A set `KODE_STREAM_CLOUD_PROFILE` fails start, naming it. `KODE_STREAM_WORKSPACES_FILE` without Cloud mode fails start. Evidence: `internal/system/runtime_config.go:68`, `internal/system/runtime_config.go:89`, `internal/system/runtime_config.go:133`, `internal/storage/storage.go:189`.
 
 ## Authentication Boundary
 <!-- chunkId: platform-cloud-runtime-reference-authentication-boundary -->
 <!-- keywords: oauth2 proxy, trusted cidr, identity headers, role -->
 
-[live] Cloud mode accepts only `KODE_STREAM_AUTH_MODE=oauth2_proxy`, requires trusted proxy CIDRs that are not catch-all, and rejects `app_oidc` at startup. Evidence: `internal/system/runtime_config.go:118`, `internal/server/api/cloud_auth.go:142`.
+[live] Cloud mode accepts only `KODE_STREAM_AUTH_MODE=oauth2_proxy`, requires trusted proxy CIDRs that are not catch-all, and rejects `app_oidc` at startup. Evidence: `internal/system/runtime_config.go:127`, `internal/server/api/cloud_auth.go:136`.
 
-Identity headers count only from a remote address inside a trusted proxy network. The user's role then maps to route capabilities.
+Identity headers count only from a remote address inside a trusted proxy network. The user's role then maps to route capabilities. The chat bot's routes under `/api/harness/bot/` take the bearer token `KODE_STREAM_HARNESS_BOT_TOKEN` instead.
 
-## Headless Profile
-<!-- chunkId: platform-cloud-runtime-reference-headless-profile -->
-<!-- keywords: kode_stream_cloud_profile, headless, capabilities, hosted workspace -->
+## Capabilities
+<!-- chunkId: platform-cloud-runtime-reference-capabilities -->
+<!-- keywords: role, capabilities, viewer, editor, admin -->
 
-[live] `KODE_STREAM_CLOUD_PROFILE=headless` makes a Cloud server run the harness and nothing a person would run in a shell. Start refuses it without Cloud mode, `oauth2_proxy` and Postgres, and any other value. Evidence: `internal/system/runtime_config.go:66`, `internal/storage/storage.go:190`.
+[live] Every Cloud role reads. Editors and admins run the harness. Admins hold `system`. Evidence: `internal/server/api/cloud_auth.go:230`.
 
 | Role   | Capabilities                |
 |--------|-----------------------------|
@@ -50,44 +45,23 @@ Identity headers count only from a remote address inside a trusted proxy network
 | editor | `read`, `harness`           |
 | admin  | `read`, `harness`, `system` |
 
-Every other capability is off for every role: terminal, AI session, Git, write, runtime, verification and workspace registration. Their routes answer 403. `/api/state` reports the profile, and the UI hides the controls it turns off. Evidence: `internal/server/api/cloud_auth.go:235`.
+Every other capability is off for every role: terminal, AI session, Git, write, runtime, verification and workspace registration. Their routes answer 403. A changing request to a workspace execution route outside `/api/harness/` answers 503 even when the role passes. `/api/state` reports the mode and the capabilities, and the UI hides the controls they turn off. Evidence: `internal/server/api/cloud_auth.go:56`, `internal/server/api/cloud_auth.go:247`.
 
-The server's workspaces are hosted, declared in `KODE_STREAM_WORKSPACES_FILE`. They take no workspace commands. [[platform-harness]] explains how the harness runs there.
+## Hosted Workspaces
+<!-- chunkId: platform-cloud-runtime-reference-hosted-workspaces -->
+<!-- keywords: kode_stream_workspaces_file, hosted, clone, registry -->
 
-## Agent-backed Workspaces
-<!-- chunkId: platform-cloud-runtime-reference-agent-backed-workspaces -->
-<!-- keywords: cloud agent, heartbeat, deep link, command delivery -->
+[live] The server reads `KODE_STREAM_WORKSPACES_FILE` at start and clones each declared workspace into its data directory. Each hosted workspace has access mode `hosted`. Evidence: `internal/server/server.go:203`, `internal/workspace/hosted/sync.go:99`.
 
-[live] Agent pairing, the outbound connection to `/api/agents/channel`, heartbeat and metadata publication work. Workspace command delivery returns 503 until a durable command lifecycle exists. The default dispatcher also reports dispatch as unimplemented. Evidence: `internal/server/api/cloud_workspace_access.go:49`, `internal/agent/protocol.go:55`.
+[live] Every person sees every hosted workspace. Nobody registers a workspace from the browser. Evidence: `internal/server/api/workspace_controller.go:79`.
 
-[live] The `connected` frame lists each workspace the Agent has published, with its revision. The Agent publishes again with that revision, so a restarted Agent updates the workspace it published before. Evidence: `internal/server/api/cloud_workspace.go:46`, `internal/agent/client.go:77`.
-
-"Connected" is a prerequisite, not proof that file, Git, terminal, runtime, AI or verification commands can run.
-
-The Cloud UI pairs an Agent with `kodestream://connect?token=<short-lived-token>`. The Agent uses the token for an authenticated outbound WebSocket. The operator procedure is `deploy/cloud-deployment.md`.
-
-## Remote Snapshot Workspaces
-<!-- chunkId: platform-cloud-runtime-reference-remote-snapshot-workspaces -->
-<!-- keywords: commit sha, provider authorization, read only, encrypted connection -->
-
-[live] `/api/workspaces/{id}/snapshot`, `/snapshot/tree` and `/snapshot/files` read metadata, tree and files at the workspace's stored commit SHA. Each call reauthorizes the provider connection. Evidence: `internal/server/api/gin_routes.go:127`, `internal/server/api/cloud_snapshot.go:21`.
-
-[live] Provider connections are stored encrypted per user. Evidence: `internal/server/api/cloud_provider.go:64`.
-
-Workspace details show the repository, ref, commit and local-terminal guidance. A provider outage or rate limit has no local fallback. A response never includes a local path, dirty state, agent ID, command envelope or credential.
+Hosted workspaces take no terminal, AI session, Git or file-write action. [[platform-harness]] explains how the harness runs there. `deploy/headless-harness.md` is the operator procedure.
 
 ## Not supported
 <!-- chunkId: platform-cloud-runtime-reference-not-supported -->
-<!-- keywords: app oidc, command queue, hosted terminal, provider write -->
+<!-- keywords: app oidc, hosted terminal, browser registration, provider write -->
 
-[live] App-owned OIDC, Agent command delivery, hosted repository execution outside the harness, provider writes, self-service provider registration and a snapshot-backed board or search. Evidence: `internal/system/runtime_config.go:118`, `internal/server/api/cloud_workspace_access.go:49`.
-
-## Known conflicts
-<!-- chunkId: platform-cloud-runtime-reference-known-conflicts -->
-<!-- keywords: command availability, oidc claim, connection persistence -->
-
-- "An Agent-Backed workspace can run file, Git and terminal actions." Its commands return 503.
-- "Encrypted provider connections are future work." They are stored today.
+[live] App-owned OIDC, a terminal or AI session on the server, Git and file writes from the browser, and browser registration of a workspace. Evidence: `internal/system/runtime_config.go:127`, `internal/server/api/cloud_auth.go:230`.
 
 ## Related pages
 

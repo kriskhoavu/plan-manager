@@ -2,7 +2,7 @@
 
 Local mode is the single-user runtime. The Go server binds to loopback by default and reads and writes registered
 repositories on the same machine. Use it for direct work with files, Git, terminals, AI, runtime commands and
-verification. It needs no Cloud Agent and no Postgres.
+verification. It needs no sign-in and no Postgres.
 
 ```mermaid
 flowchart LR

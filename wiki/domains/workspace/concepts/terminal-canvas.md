@@ -46,9 +46,9 @@ A named section groups two or more nodes. The browser keeps sections per layout,
 
 ## Not supported
 <!-- chunkId: workspace-terminal-canvas-not-supported -->
-<!-- keywords: groups, notes, multiple canvases, cloud execution -->
+<!-- keywords: groups, notes, multiple canvases, shared sections -->
 
-Notes, artifacts, custom links, multiple canvases, collaborative layouts, sections shared across browsers, Cloud Agent execution and a Remote Snapshot Canvas.
+Notes, artifacts, custom links, multiple canvases, collaborative layouts and sections shared across browsers.
 
 ## Known conflicts
 <!-- chunkId: workspace-terminal-canvas-known-conflicts -->

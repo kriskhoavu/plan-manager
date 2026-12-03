@@ -42,39 +42,3 @@ classDiagram
   SQLiteProvider ..|> StorageProvider
   PostgresProvider ..|> StorageProvider
 ```
-
-## Cloud Workspace Access
-
-The API picks the command adapter from a workspace's `AccessMode`.
-
-```mermaid
-classDiagram
-  direction LR
-
-  class API {
-    +workspaceAccessAdapter(workspace)
-  }
-  class WorkspaceConfig {
-    +WorkspaceAccessMode AccessMode
-    +WorkspaceLocation Location
-  }
-  class WorkspaceAccessMode {
-    <<enumeration>>
-    agent_backed
-    remote_snapshot
-  }
-  class workspaceAccessAdapter {
-    <<interface>>
-    +Command(session, workspace, input) CommandResult
-  }
-  class agentAccessAdapter
-  class remoteSnapshotAdapter {
-    +Resolve(ctx, session, workspace) WorkspaceConfig
-  }
-
-  API --> WorkspaceConfig : routes
-  API --> workspaceAccessAdapter : selects
-  WorkspaceConfig --> WorkspaceAccessMode : AccessMode
-  agentAccessAdapter ..|> workspaceAccessAdapter
-  remoteSnapshotAdapter ..|> workspaceAccessAdapter
-```

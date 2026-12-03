@@ -8,7 +8,6 @@ flowchart TB
   postgres[(Postgres\nCloud database)]
   backup[(Target backup\nbackups/storage-sync)]
   repo[Registered Git workspace\nsource files and history]
-  agent[Cloud Agent\nowner machine]
 
   browser -->|JSON API| api
   api --> composition
@@ -33,13 +32,6 @@ flowchart TB
   status -->|backup target before replacement| backup
 
   api -->|guarded local file and Git operations| repo
-  api <-->|WebSocket command channel| agent
-  agent -->|local file, Git, runtime, AI, verification work| repo
-  agent -->|safe metadata and scan results only| api
-  agent -. never connects .-> postgres
-
-  repo ~~~ agent
-
   classDef db fill:#eef7ff,stroke:#2563eb,color:#0f172a
   classDef file fill:#f0fdf4,stroke:#16a34a,color:#052e16
   classDef backup fill:#fff7ed,stroke:#c2410c,color:#7c2d12
@@ -47,4 +39,4 @@ flowchart TB
   class sqlite,postgres db
   class datadir file
   class backup backup
-  class browser,api,composition,status,repo,agent runtime
+  class browser,api,composition,status,repo runtime

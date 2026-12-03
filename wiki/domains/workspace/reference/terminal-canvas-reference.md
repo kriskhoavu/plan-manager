@@ -70,9 +70,9 @@ Canvas recomputes the current fingerprint on explicit refresh, after verificatio
 
 ## Not supported
 <!-- chunkId: workspace-terminal-canvas-reference-not-supported -->
-<!-- keywords: cloud agent, snapshot canvas, custom edges, verification history -->
+<!-- keywords: server-stored sections, custom edges, verification history -->
 
-Cloud Agent execution, a snapshot-backed Canvas, server-stored sections, custom edges and durable verification history. Non-checkout review is [[workspace-branch-review-workflows]], not Canvas.
+Server-stored sections, custom edges and durable verification history. Non-checkout review is [[workspace-branch-review-workflows]], not Canvas.
 
 ## Known conflicts
 <!-- chunkId: workspace-terminal-canvas-reference-known-conflicts -->

@@ -1,13 +1,13 @@
 # Headless Harness Server
 
-A headless server runs the engineering harness for a team. No person has a shell on it. It clones the team's
+Cloud mode is the headless server. It runs the engineering harness for a team. No person has a shell on it. It clones the team's
 repositories, runs the coding CLIs as one service identity, and takes decisions from the board and the chat bot.
-[Cloud deployment](cloud-deployment.md) covers OAuth2Proxy, Postgres and the network. This page covers what the
-`headless` profile adds.
+[Cloud deployment](cloud-deployment.md) covers OAuth2Proxy, Postgres and the network. This page covers the
+image, the workspaces file and the harness settings.
 
 ## The Image
 
-The stock image in `docker/image/kode-stream/` holds Kode Stream, Git and curl. A headless deployment builds its own
+The stock image in `docker/image/kode-stream/` holds Kode Stream, Git and curl. A Cloud deployment builds its own
 image from it and adds:
 
 - The coding CLIs its workspaces use: Claude Code (`claude`), Codex (`codex`) or OpenCode (`opencode`).
@@ -20,8 +20,7 @@ The image holds no credential. The deployment passes each one as an environment 
 | Variable                                  | Value                                                                    |
 |-------------------------------------------|--------------------------------------------------------------------------|
 | `KODE_STREAM_MODE`                        | `cloud`                                                                  |
-| `KODE_STREAM_CLOUD_PROFILE`               | `headless`. Start fails without Cloud mode, `oauth2_proxy` and Postgres |
-| `KODE_STREAM_WORKSPACES_FILE`             | The path of the workspaces file                                          |
+| `KODE_STREAM_WORKSPACES_FILE`             | Required. The path of the workspaces file                                |
 | `KODE_STREAM_HARNESS_BOT_TOKEN`           | The bearer token of the chat bot's routes                                |
 | `KODE_STREAM_HARNESS_BOT_WEBHOOK_URL`     | Where the harness posts its events                                       |
 | `KODE_STREAM_HARNESS_BOT_WEBHOOK_SECRET`  | The key of each post's HMAC signature                                    |
@@ -73,5 +72,5 @@ no run on that engine until a restart. Queued agent runs wait.
 
 ## Try It On One Machine
 
-`make up STACK=cloud PROFILE=headless` runs the profile with the harness sandbox and a fake engine. See
+`make up STACK=cloud` runs Cloud mode with the harness sandbox and a fake engine. See
 [the local Cloud stack](docker/local/cloud-mode/README.md).

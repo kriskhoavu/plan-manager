@@ -23,7 +23,7 @@ DIR_cloud := deploy/docker/local/cloud-mode
 FILE_cloud := compose.yaml
 URL_cloud := $(or $(KODE_STREAM_CLOUD_URL),http://kode-stream.localhost:4318)
 PROBE_cloud := $(URL_cloud)/api/health
-# The script mints an agent token and waits for health.
+# The script starts the stack, waits for health and turns the harness on.
 UP_cloud := deploy/docker/local/cloud-mode/run.sh
 
 # Both stacks are the same product, so `up-all` starts Local mode only.

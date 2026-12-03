@@ -30,7 +30,7 @@ const (
 // Secrets live in Config and the process only, never in the database.
 type Config struct {
 	LocalMode bool
-	// Headless is a Cloud server in the headless profile. It runs the harness as a service identity.
+	// Headless is a Cloud server. It runs the harness as a service identity.
 	Headless      bool
 	BotToken      string
 	WebhookURL    string

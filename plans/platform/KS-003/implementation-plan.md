@@ -20,7 +20,7 @@ R1 Cloud is headless ──▶ R2 remove agent-backed ──▶ R3 remove remote
 | R2    | Remove agent-backed      | Backend  | Done    | `make verify`                       |
 | R3    | Remove remote snapshot   | Backend  | Done    | `make verify`, `make test-postgres` |
 | R4    | UI                       | Frontend | Done    | `make verify`                       |
-| R5    | Stack, docs and wiki     | Docs     | Pending | `make verify`, a Cloud stack run    |
+| R5    | Stack, docs and wiki     | Docs     | Done    | `make verify`, a Cloud stack run    |
 
 ## Terminology Lock
 
@@ -79,15 +79,15 @@ R1 Cloud is headless ──▶ R2 remove agent-backed ──▶ R3 remove remote
 
 ### Deliverables
 
-- [ ] `deploy/docker/local/cloud-mode/`: the headless stack becomes the Cloud stack. Merge `compose.headless.yaml`
+- [x] `deploy/docker/local/cloud-mode/`: the headless stack becomes the Cloud stack. Merge `compose.headless.yaml`
       into `compose.yaml` and remove `PROFILE` from `run.sh` and the Makefile. `make up STACK=cloud` reaches Review.
-- [ ] Docs: rewrite `docs/architecture/cloud-mode/README.md` and `cloud-mode.mmd`; delete `agent-backed.mmd` and
+- [x] Docs: rewrite `docs/architecture/cloud-mode/README.md` and `cloud-mode.mmd`; delete `agent-backed.mmd` and
       `agentless-remote-snapshot.mmd`; update `deployment-adapters.md`, `overview.md`, `deploy/cloud-deployment.md` and
       `deploy/headless-harness.md`.
-- [ ] Wiki: `cloud-runtime-reference.md`, `harness.md`, `terminal-canvas.md`, `branch-context-reference.md`; regenerate
+- [x] Wiki: `cloud-runtime-reference.md`, `harness.md`, `terminal-canvas.md`, `branch-context-reference.md`; regenerate
       `wiki/index.md` and lint.
-- [ ] `AGENTS.md` and READMEs: two modes, Cloud is headless.
-- [ ] Mark the plan done.
+- [x] `AGENTS.md` and READMEs: two modes, Cloud is headless.
+- [x] Mark the plan done.
 
 ## Stop Points
 

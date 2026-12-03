@@ -18,10 +18,10 @@ making implementation changes.
   the built-in instructions. `.kode-stream/settings.yaml` shares chosen parts through a repository, on export and import
   only. See
   [the harness page](wiki/platform/harness.md).
-- Local mode is a single-user server over local repositories. Cloud mode is a hosted control plane with
-  Agent-Backed and Agentless Remote Snapshot workspaces. Both modes share one binary and one storage abstraction.
-- The harness runs in Local mode and in the Cloud `headless` profile. A headless server clones the hosted workspaces
-  `KODE_STREAM_WORKSPACES_FILE` declares and runs the CLIs as one service identity. It grants no terminal, AI session,
+- Two modes share one binary and one storage abstraction. Local mode is a single-user server over local
+  repositories. Cloud mode is the headless server.
+- The harness runs in both modes. A Cloud server clones the hosted workspaces `KODE_STREAM_WORKSPACES_FILE` declares
+  and runs the CLIs as one service identity. It grants no terminal, AI session,
   Git, write or runtime capability. See the [Cloud runtime reference](wiki/platform/cloud-runtime-reference.md).
 - Knowledge publication, retrieval, and the release registry belong to `context-cellar`. Tenancy, provider routing,
   conversation memory, and the guidance API belong to `agent-plane`. Do not add either capability here.

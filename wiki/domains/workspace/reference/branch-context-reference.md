@@ -21,7 +21,6 @@ lastVerified: never
 |--------------------------------|-------------------------------|-----------------|-------------------------|
 | Workstream, item, Canvas, wiki | Current Git checkout          | Working tree    | According to capability |
 | Branch Review                  | Requested non-checkout branch | Pinned Git tree | Never                   |
-| Agentless Remote Snapshot      | Provider snapshot contract    | Remote provider | Provider-dependent      |
 
 ## API Contracts
 <!-- chunkId: workspace-branch-context-reference-apis -->
