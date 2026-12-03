@@ -347,3 +347,97 @@ func workstreamGitRun(t *testing.T, root string, args ...string) {
 		t.Fatalf("git %s: %v: %s", strings.Join(args, " "), err, output)
 	}
 }
+
+// newWorkstreamClone makes origin with one plan and returns origin, a clone of it, and a second clone that pushes.
+func newWorkstreamClone(t *testing.T) (origin, clone, pusher string) {
+	t.Helper()
+	seed := newWorkstreamGitRepo(t)
+	writeWorkstreamGitFile(t, seed, "plans/platform/PM-001/README.md", "# PM-001\n")
+	workstreamGitCommit(t, seed, "first plan")
+	origin = filepath.Join(t.TempDir(), "origin.git")
+	workstreamGitRun(t, seed, "clone", "--bare", seed, origin)
+	clone, pusher = filepath.Join(t.TempDir(), "clone"), filepath.Join(t.TempDir(), "pusher")
+	for _, dir := range []string{clone, pusher} {
+		workstreamGitRun(t, seed, "clone", origin, dir)
+		workstreamGitRun(t, dir, "config", "user.name", "Kode Stream")
+		workstreamGitRun(t, dir, "config", "user.email", "kode-stream@example.test")
+	}
+	return origin, clone, pusher
+}
+
+func pushWorkstreamPlan(t *testing.T, pusher, key string) {
+	t.Helper()
+	writeWorkstreamGitFile(t, pusher, "plans/platform/"+key+"/README.md", "# "+key+"\n")
+	workstreamGitCommit(t, pusher, "plan "+key)
+	workstreamGitRun(t, pusher, "push", "origin", "main")
+}
+
+func TestRefreshPullsTheCurrentBranchBeforeScanning(t *testing.T) {
+	_, clone, pusher := newWorkstreamClone(t)
+	dir := t.TempDir()
+	git := gitadapter.New()
+	reg := registry.New(filepath.Join(dir, "workspaces.yaml"), git)
+	workspace, err := reg.Create(models.WorkspaceInput{Name: "Workspace", Path: clone, BaselineBranch: "main", Sources: models.SourceList("plans")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	service := New(reg, itemindex.New(filepath.Join(dir, "items.yaml")), scanner.New(git), git)
+	pushWorkstreamPlan(t, pusher, "PM-002")
+
+	if opened, err := service.LoadCheckout(workspace.ID, false); err != nil || opened.ItemCount != 1 {
+		t.Fatalf("open without refresh = %d items, err %v; want the one on disk", opened.ItemCount, err)
+	}
+	refreshed, err := service.LoadCheckout(workspace.ID, true)
+	if err != nil || refreshed.ItemCount != 2 || len(refreshed.Warnings) != 0 {
+		t.Fatalf("refresh = %d items, warnings %v, err %v; want 2 and none", refreshed.ItemCount, refreshed.Warnings, err)
+	}
+}
+
+func TestRefreshWarnsWhenThePullFailsAndStillScans(t *testing.T) {
+	_, clone, pusher := newWorkstreamClone(t)
+	pushWorkstreamPlan(t, pusher, "PM-002")
+	writeWorkstreamGitFile(t, clone, "plans/platform/PM-003/README.md", "# PM-003\n")
+	workstreamGitCommit(t, clone, "a local plan, so the branches diverge")
+	dir := t.TempDir()
+	git := gitadapter.New()
+	reg := registry.New(filepath.Join(dir, "workspaces.yaml"), git)
+	workspace, err := reg.Create(models.WorkspaceInput{Name: "Workspace", Path: clone, BaselineBranch: "main", Sources: models.SourceList("plans")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	service := New(reg, itemindex.New(filepath.Join(dir, "items.yaml")), scanner.New(git), git)
+
+	refreshed, err := service.LoadCheckout(workspace.ID, true)
+	if err != nil || refreshed.ItemCount != 2 {
+		t.Fatalf("refresh = %d items, err %v; want the 2 on disk", refreshed.ItemCount, err)
+	}
+	if len(refreshed.Warnings) != 1 || !strings.HasPrefix(refreshed.Warnings[0].Message, "Could not pull the current branch") {
+		t.Fatalf("warnings = %#v", refreshed.Warnings)
+	}
+}
+
+func TestRefreshMovesAHostedWorkspaceToItsRemote(t *testing.T) {
+	_, clone, pusher := newWorkstreamClone(t)
+	pushWorkstreamPlan(t, pusher, "PM-002")
+	writeWorkstreamGitFile(t, clone, "plans/platform/PM-003/README.md", "# PM-003\n")
+	workstreamGitCommit(t, clone, "a stray local commit")
+	writeWorkstreamGitFile(t, clone, "plans/platform/PM-001/README.md", "# edited\n")
+	service := New(nil, nil, nil, gitadapter.New())
+
+	if warning := service.syncCheckout(t.Context(), models.WorkspaceConfig{Path: clone, BaselineBranch: "main", AccessMode: models.WorkspaceAccessModeHosted}); warning != nil {
+		t.Fatalf("warning = %+v", warning)
+	}
+	head, err := exec.Command("git", "-C", clone, "rev-parse", "HEAD", "origin/main").Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if lines := strings.Fields(string(head)); lines[0] != lines[1] {
+		t.Fatalf("HEAD %s, origin/main %s", lines[0], lines[1])
+	}
+	if _, err := os.Stat(filepath.Join(clone, "plans/platform/PM-003")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("the stray commit's plan is still on disk: %v", err)
+	}
+	if content, _ := os.ReadFile(filepath.Join(clone, "plans/platform/PM-001/README.md")); string(content) != "# PM-001\n" {
+		t.Fatalf("PM-001 README = %q", content)
+	}
+}

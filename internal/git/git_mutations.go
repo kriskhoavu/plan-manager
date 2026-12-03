@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"kode-stream/internal/common/models"
 )
@@ -240,4 +241,29 @@ func (g *GitAdapter) WithWorkspaceMutationContext(ctx context.Context, workspace
 	}
 	defer func() { lock <- struct{}{} }()
 	return action()
+}
+
+// HasUpstreamContext reports whether the current branch tracks a remote branch.
+func (g *GitAdapter) HasUpstreamContext(ctx context.Context, workspacePath string) bool {
+	_, err := g.runContextLimited(ctx, workspacePath, 1<<20, "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{upstream}")
+	return err == nil
+}
+
+// syncTimeout bounds a refresh's talk with the remote, which takes longer than a local Git command.
+const syncTimeout = 2 * time.Minute
+
+// FastForwardContext pulls the current branch from its upstream, only when that needs no merge.
+func (g *GitAdapter) FastForwardContext(ctx context.Context, workspacePath string) error {
+	_, err := g.runContextLimitedFor(ctx, workspacePath, syncTimeout, 1<<20, "pull", "--ff-only")
+	return err
+}
+
+// ResetToRemoteContext fetches origin and points branch at origin/branch, discarding local changes.
+// Only a checkout nobody edits, such as a hosted workspace, may use it.
+func (g *GitAdapter) ResetToRemoteContext(ctx context.Context, workspacePath, branch string) error {
+	if _, err := g.runContextLimitedFor(ctx, workspacePath, syncTimeout, 1<<20, "fetch", "--prune", "origin"); err != nil {
+		return err
+	}
+	_, err := g.runContextLimited(ctx, workspacePath, 1<<20, "checkout", "--force", "-B", branch, "origin/"+branch)
+	return err
 }

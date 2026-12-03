@@ -116,10 +116,14 @@ func (b *limitedBuffer) Write(p []byte) (int, error) {
 }
 
 func (g *GitAdapter) runContextLimited(ctx context.Context, dir string, limit int64, args ...string) ([]byte, error) {
+	return g.runContextLimitedFor(ctx, dir, g.timeout, limit, args...)
+}
+
+func (g *GitAdapter) runContextLimitedFor(ctx context.Context, dir string, timeout time.Duration, limit int64, args ...string) ([]byte, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	ctx, cancel := context.WithTimeout(ctx, g.timeout)
+	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "git", args...)
 	cmd.Dir = dir

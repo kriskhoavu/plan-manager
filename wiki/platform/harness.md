@@ -109,7 +109,7 @@ A gate can be decided on the Workstream board or from Webex through the bot. The
 - **Plans** holds the branch's plans, which only a person moves, by drag or by the status menu.
 - **Run** with the harness on a plan card creates its task (`POST /api/harness/tasks`).
 - **Configure AI & harness** beside To do opens the workspace's harness settings in a dialog.
-- **Refresh** on Tasks polls the workspace's sources at once (`POST /api/harness/scout/poll`) and re-indexes. On Plans it only re-indexes.
+- **Refresh** first takes the remote's new commits, then re-indexes. A Local workspace fast-forwards its current branch with `git pull --ff-only`, unless the branch has no upstream. A hosted workspace in Cloud mode fetches `origin` and resets its baseline branch to it, because nobody edits that clone. A failed pull is a warning, and the scan runs on what is on disk. On Tasks, Refresh also polls the workspace's sources at once (`POST /api/harness/scout/poll`). Evidence: `internal/workstream/workstream_service.go:90`.
 
 Task actions:
 

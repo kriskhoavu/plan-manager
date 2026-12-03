@@ -43,23 +43,34 @@ func (s *Service) LoadBranch(id string, input models.WorkstreamBranchLoadInput) 
 }
 
 func (s *Service) LoadBranchContext(ctx context.Context, id string, input models.WorkstreamBranchLoadInput) (models.WorkstreamBranchLoadResult, error) {
-	return s.loadCheckout(ctx, id, strings.TrimSpace(input.Branch), input.Force)
+	return s.loadCheckout(ctx, id, strings.TrimSpace(input.Branch), input.Force, false)
 }
 
 func (s *Service) LoadCheckout(id string, force bool) (models.WorkstreamBranchLoadResult, error) {
 	return s.LoadCheckoutContext(context.Background(), id, force)
 }
+
+// A forced checkout load is a refresh: it takes the remote's new commits first.
 func (s *Service) LoadCheckoutContext(ctx context.Context, id string, force bool) (models.WorkstreamBranchLoadResult, error) {
-	return s.loadCheckout(ctx, id, "", force)
+	return s.loadCheckout(ctx, id, "", force, force)
 }
 
-func (s *Service) loadCheckout(ctx context.Context, id, requestedBranch string, force bool) (models.WorkstreamBranchLoadResult, error) {
+func (s *Service) loadCheckout(ctx context.Context, id, requestedBranch string, force, sync bool) (models.WorkstreamBranchLoadResult, error) {
 	workspace, err := s.workspace(id)
 	if err != nil {
 		return models.WorkstreamBranchLoadResult{}, err
 	}
 	var result models.WorkstreamBranchLoadResult
 	err = s.git.WithWorkspaceMutation(workspace.Path, func() error {
+		var syncWarning *models.ScanWarning
+		if sync {
+			syncWarning = s.syncCheckout(ctx, workspace)
+		}
+		defer func() {
+			if syncWarning != nil {
+				result.Warnings = append(result.Warnings, *syncWarning)
+			}
+		}()
 		currentCheckoutBranch, err := s.git.CurrentBranch(workspace.Path)
 		if err != nil {
 			return err
@@ -71,6 +82,30 @@ func (s *Service) loadCheckout(ctx context.Context, id, requestedBranch string, 
 		return err
 	})
 	return result, err
+}
+
+// syncCheckout brings the checkout up to its remote. A hosted workspace is the server's own clone, which nobody
+// edits, so it moves to origin's baseline branch. A person's checkout only fast-forwards its current branch, and a
+// branch without an upstream is left alone. A failure is a warning: the scan still runs on what is on disk.
+func (s *Service) syncCheckout(ctx context.Context, workspace models.WorkspaceConfig) *models.ScanWarning {
+	if workspace.AccessMode == models.WorkspaceAccessModeHosted {
+		if err := s.git.ResetToRemoteContext(ctx, workspace.Path, workspace.BaselineBranch); err != nil {
+			return &models.ScanWarning{Message: "Could not fetch origin/" + workspace.BaselineBranch + ": " + firstLine(err)}
+		}
+		return nil
+	}
+	if !s.git.HasUpstreamContext(ctx, workspace.Path) {
+		return nil
+	}
+	if err := s.git.FastForwardContext(ctx, workspace.Path); err != nil {
+		return &models.ScanWarning{Message: "Could not pull the current branch: " + firstLine(err)}
+	}
+	return nil
+}
+
+func firstLine(err error) string {
+	line, _, _ := strings.Cut(strings.TrimSpace(err.Error()), "\n")
+	return line
 }
 
 func (s *Service) ReviewBranch(id string, input models.WorkstreamBranchLoadInput) (models.WorkstreamBranchLoadResult, error) {
