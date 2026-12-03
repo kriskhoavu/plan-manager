@@ -109,7 +109,7 @@ func NewServer(port int) (*Server, error) {
 		sessions: aiSessionService,
 		runtimes: runtimeService,
 		audit:    auditStore,
-		plans:    appworkstream.New(reg, idx, scan, git),
+		plans:    planLocator{appworkstream.New(reg, idx, scan, git)},
 	})
 	if err != nil {
 		return nil, err
@@ -166,6 +166,14 @@ type harnessWiring struct {
 	runtimes *appruntime.Service
 	audit    *audit.Recorder
 	plans    ports.Plans
+}
+
+// planLocator lets the harness find a key's plan on a branch through the workstream, which does not import the harness.
+type planLocator struct{ workstream *appworkstream.Service }
+
+func (l planLocator) PlanOnBranch(ctx context.Context, workspaceID, key string) (ports.PlanOnBranch, bool, error) {
+	plan, found, err := l.workstream.PlanOnBranch(ctx, workspaceID, key)
+	return ports.PlanOnBranch{Branch: plan.Branch, Commit: plan.Commit, Path: plan.Path}, found, err
 }
 
 func newHarnessService(w harnessWiring) (*harness.Service, error) {

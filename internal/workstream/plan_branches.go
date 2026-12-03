@@ -9,7 +9,6 @@ import (
 
 	"kode-stream/internal/common/models"
 	gitadapter "kode-stream/internal/git"
-	"kode-stream/internal/harness/ports"
 	"kode-stream/internal/workspace/scanner"
 )
 
@@ -163,13 +162,22 @@ func planKey(item models.ItemSummary) string {
 	return strings.ToLower(item.ItemPath)
 }
 
+// BranchPlan is a key's plan on a branch other than the checkout.
+type BranchPlan struct {
+	// Branch names the branch as the board shows it: "feature/X" or "origin/feature/X".
+	Branch string
+	Commit string
+	// Path is the plan's folder in the repository.
+	Path string
+}
+
 // PlanOnBranch finds the key's plan the board shows from a branch other than the checkout. A plan on the checkout,
 // or no plan, is not found. It fetches origin first, so a plan pushed since the last refresh counts, and never moves
 // the checkout. A failed fetch reads the branches as they are.
-func (s *Service) PlanOnBranch(ctx context.Context, workspaceID, key string) (ports.PlanOnBranch, bool, error) {
+func (s *Service) PlanOnBranch(ctx context.Context, workspaceID, key string) (BranchPlan, bool, error) {
 	workspace, err := s.workspace(workspaceID)
 	if err != nil {
-		return ports.PlanOnBranch{}, false, err
+		return BranchPlan{}, false, err
 	}
 	_ = s.git.WithWorkspaceMutation(workspace.Path, func() error {
 		if s.git.HasRemoteContext(ctx, workspace.Path, "origin") {
@@ -179,14 +187,14 @@ func (s *Service) PlanOnBranch(ctx context.Context, workspaceID, key string) (po
 	})
 	result, err := s.LoadCheckoutContext(ctx, workspaceID, false)
 	if err != nil {
-		return ports.PlanOnBranch{}, false, err
+		return BranchPlan{}, false, err
 	}
 	want := strings.ToLower(strings.TrimSpace(key))
 	for _, item := range result.Items {
 		if item.SourceMode != "snapshot" || planKey(item) != want || item.Commit == "" {
 			continue
 		}
-		return ports.PlanOnBranch{Branch: item.Branch, Commit: item.Commit, Path: item.ItemPath}, true, nil
+		return BranchPlan{Branch: item.Branch, Commit: item.Commit, Path: item.ItemPath}, true, nil
 	}
-	return ports.PlanOnBranch{}, false, nil
+	return BranchPlan{}, false, nil
 }
