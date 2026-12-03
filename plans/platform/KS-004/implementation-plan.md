@@ -20,7 +20,7 @@ B1 plans on every branch ──▶ B2 one card ──▶ B3 item page
 | B1    | Plans on every branch    | Backend  | Done    | `make verify`, `make test-postgres`       |
 | B2    | One card                 | Frontend | Done    | `make verify`                             |
 | B3    | The item page            | Frontend | Done    | `make verify`                             |
-| B4    | Configure workspace      | Both     | Pending | `make verify`                             |
+| B4    | Configure workspace      | Both     | Done    | `make verify`                             |
 | B5    | The harness continues    | Backend  | Pending | `make verify`, a Cloud stack run          |
 | B6    | Docs and wiki            | Docs     | Pending | `make verify`, both local stacks          |
 
@@ -75,10 +75,10 @@ B1 plans on every branch ──▶ B2 one card ──▶ B3 item page
 
 ### Deliverables
 
-- [ ] One **Configure workspace** dialog from the board's header, with Sources (plan folders, `planBranches`)
+- [x] One **Configure workspace** dialog from the board's header, with Sources (plan folders, `planBranches`)
       and AI & Harness (today's harness settings). Delete `SourceItemsDialog` and the separate harness dialog entry.
-- [ ] Under `datadir`, AI & Harness explains that the harness needs SQLite and offers the `datadir_to_database` copy.
-- [ ] A hosted workspace's declared settings stay read only.
+- [x] Under `datadir`, AI & Harness explains that the harness needs SQLite and offers the `datadir_to_database` copy.
+- [x] A hosted workspace's declared settings stay read only.
 
 ## Phase B5 — The harness continues
 

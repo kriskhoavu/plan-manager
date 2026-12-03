@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { api } from '../../shared/api';
 import type { JiraConnection, KnowledgeSettings, SourceSurface, WorkspaceConfig, WorkspaceRuntimeConfig } from '../../lib/types';
-import { sourcePaths } from '../../lib/sources';
+import { sourcePaths, workspaceSources } from '../../lib/sources';
 import { parseSources } from './sourceSettings';
 import { cloneRuntimeConfig, errorMessage, normalizeKnowledgeSettings, shownInByPath, sourcesFromDraft } from './workspaceDraft';
 import type { WorkspaceEditSection } from './workspaceDetailTabs';
@@ -67,7 +67,7 @@ export function useWorkspaceEdit({ setBusy, onNotice, onChanged }: {
 					name: editDraft.name,
 					path: editDraft.path,
 					baselineBranch: editDraft.baselineBranch,
-					sources: sourcesFromDraft(parseSources(editDraft.sources), editDraft.shownIn),
+					sources: sourcesFromDraft(parseSources(editDraft.sources), editDraft.shownIn, workspaceSources(repo)),
 					registrationMode: repo.registrationMode,
 					remoteUrl: repo.remoteUrl,
 					jira: editDraft.jira ?? undefined,

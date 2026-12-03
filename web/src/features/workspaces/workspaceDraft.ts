@@ -126,8 +126,28 @@ export function shownInByPath(repo: WorkspaceConfig): Record<string, SourceSurfa
   return Object.fromEntries(workspaceSources(repo).map((source) => [source.path, source.shownIn]));
 }
 
-export function sourcesFromDraft(paths: string[], shownIn: Record<string, SourceSurface[]>): WorkspaceSource[] {
-  return paths.map((path) => ({ path, shownIn: shownIn[path]?.length ? shownIn[path] : defaultShownIn(path) }));
+// A source that stays keeps its plan branches.
+export function sourcesFromDraft(paths: string[], shownIn: Record<string, SourceSurface[]>, current: WorkspaceSource[] = []): WorkspaceSource[] {
+  return paths.map((path) => {
+    const source: WorkspaceSource = { path, shownIn: shownIn[path]?.length ? shownIn[path] : defaultShownIn(path) };
+    const planBranches = current.find((item) => item.path === path)?.planBranches;
+    if (planBranches) source.planBranches = [...planBranches];
+    return source;
+  });
+}
+
+// The workspace as it is, with other sources: the input a source change saves.
+export function workspaceInputWithSources(repo: WorkspaceConfig, sources: WorkspaceSource[]): WorkspaceInput {
+  return {
+    name: repo.name,
+    path: repo.path,
+    baselineBranch: repo.baselineBranch,
+    sources,
+    registrationMode: repo.registrationMode,
+    remoteUrl: repo.remoteUrl,
+    jira: repo.jira,
+    knowledge: normalizeKnowledgeSettings({ enabled: repo.knowledge?.enabled ?? true, enrichExecutable: repo.knowledge?.enrichExecutable ?? '', enrichArgs: [...(repo.knowledge?.enrichArgs ?? [])] })
+  };
 }
 
 export function toggleSourceSurface(sources: WorkspaceSource[], path: string, surface: SourceSurface): WorkspaceSource[] | null {
@@ -135,5 +155,5 @@ export function toggleSourceSurface(sources: WorkspaceSource[], path: string, su
   if (!current) return null;
   const shownIn = current.shownIn.includes(surface) ? current.shownIn.filter((item) => item !== surface) : sourceSurfaces.filter((item) => item === surface || current.shownIn.includes(item));
   if (shownIn.length === 0) return null;
-  return sources.map((source) => (source.path === path ? { path, shownIn } : source));
+  return sources.map((source) => (source.path === path ? { ...source, shownIn } : source));
 }

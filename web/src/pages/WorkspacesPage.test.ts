@@ -205,6 +205,15 @@ describe('source surfaces', () => {
     ]);
   });
 
+  it('keeps a source\'s plan branches through an edit and a surface toggle', () => {
+    const current = [{ path: 'plans', shownIn: ['workstream' as const], planBranches: ['release/*'] }];
+    expect(sourcesFromDraft(['plans', 'notes'], {}, current)).toEqual([
+      { path: 'plans', shownIn: ['workstream'], planBranches: ['release/*'] },
+      { path: 'notes', shownIn: ['workstream', 'knowledge'] }
+    ]);
+    expect(toggleSourceSurface(current, 'plans', 'knowledge')).toEqual([{ path: 'plans', shownIn: ['workstream', 'knowledge'], planBranches: ['release/*'] }]);
+  });
+
   it('toggles one surface and never leaves a source shown nowhere', () => {
     const sources = [{ path: 'wiki', shownIn: ['knowledge' as const] }, { path: 'plans', shownIn: ['workstream' as const] }];
     expect(toggleSourceSurface(sources, 'wiki', 'workstream')).toEqual([{ path: 'wiki', shownIn: ['workstream', 'knowledge'] }, sources[1]]);

@@ -110,18 +110,24 @@ describe('WorkstreamPage with the harness', () => {
 		expect(JSON.parse(String(starts()[0][1]?.body))).toMatchObject({ expectedRevision: 1 });
 	});
 
-	it('opens source items beside To do and the AI and harness settings from the toolbar', async () => {
+	it('opens Configure workspace from the header, and on Sources from beside To do', async () => {
 		stubBoard();
 		renderBoard();
 		await screen.findByText('Found by the Finder');
 		// The configure column takes a narrow track of its own.
 		expect((document.querySelector('.workstream-board') as HTMLElement).style.gridTemplateColumns.split(' 44px')).toHaveLength(2);
-		expect(screen.getByTitle('Configure source items')).toBeInTheDocument();
-		fireEvent.click(screen.getByTitle('Configure AI and harness'));
-		const dialog = screen.getByRole('dialog', { name: 'AI and harness' });
+		expect(screen.queryByTitle('Configure AI and harness')).not.toBeInTheDocument();
+		fireEvent.click(screen.getByRole('button', { name: 'Configure workspace' }));
+		let dialog = screen.getByRole('dialog', { name: 'Configure workspace' });
 		expect(within(dialog).getByText('Sample')).toBeInTheDocument();
-		fireEvent.click(within(dialog).getByRole('button', { name: 'Close AI and harness' }));
-		expect(screen.queryByRole('dialog', { name: 'AI and harness' })).not.toBeInTheDocument();
+		fireEvent.click(within(dialog).getByRole('tab', { name: 'AI & Harness' }));
+		expect(within(dialog).getByRole('tab', { name: 'AI & Harness' })).toHaveAttribute('aria-selected', 'true');
+		fireEvent.click(within(dialog).getByRole('button', { name: 'Close configure workspace' }));
+		expect(screen.queryByRole('dialog', { name: 'Configure workspace' })).not.toBeInTheDocument();
+		fireEvent.click(screen.getByTitle('Configure source items'));
+		dialog = screen.getByRole('dialog', { name: 'Configure workspace' });
+		expect(within(dialog).getByRole('tab', { name: 'Sources' })).toHaveAttribute('aria-selected', 'true');
+		expect(within(dialog).getByRole('textbox', { name: /Plan branches/ })).toHaveValue('harness/*, feature/*');
 	});
 
 	it.each([

@@ -184,9 +184,9 @@
 	outline-offset: 2px;
 }
 
-/* In the AI and harness dialog the settings fill the dialog, not the page's reading width. */
-.workspace-settings-modal .workspace-own-settings,
-.workspace-settings-modal .hx-settings {
+/* In Configure workspace the settings fill the dialog, not the page's reading width. */
+.configure-workspace-modal .workspace-own-settings,
+.configure-workspace-modal .hx-settings {
 	max-width: none;
 }
 

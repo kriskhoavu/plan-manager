@@ -1,0 +1,53 @@
+/* Configure workspace: Sources and AI & Harness in one dialog. */
+.configure-workspace-modal {
+	width: min(980px, calc(100vw - 40px));
+}
+
+.configure-workspace-modal > header {
+	display: flex;
+	justify-content: space-between;
+	align-items: flex-start;
+}
+
+.configure-sources {
+	display: grid;
+	gap: 12px;
+}
+
+.configure-heading {
+	margin: 8px 0 0;
+	font-size: 14px;
+}
+
+.configure-plan-branches {
+	display: flex;
+	align-items: flex-end;
+	gap: 10px;
+	flex-wrap: wrap;
+}
+
+.configure-plan-branches .repo-field {
+	flex: 1 1 360px;
+}
+
+.configure-readonly-note {
+	margin: 8px 0;
+	color: var(--muted, #667085);
+}
+
+.configure-hosted-sources {
+	display: grid;
+	gap: 8px;
+	margin: 0;
+}
+
+.configure-hosted-sources dd {
+	margin: 2px 0 0;
+}
+
+.configure-storage-notice {
+	display: grid;
+	gap: 8px;
+	justify-items: start;
+	margin: 8px 0 12px;
+}

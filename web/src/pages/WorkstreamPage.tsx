@@ -1,8 +1,7 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { CSSProperties, RefObject } from 'react';
-import { BookmarkPlus, Bot, RotateCw, Search, SlidersHorizontal, Trash2, X } from 'lucide-react';
+import type { CSSProperties } from 'react';
+import { BookmarkPlus, RotateCw, Search, Settings2, SlidersHorizontal, Trash2 } from 'lucide-react';
 import { FacetMenu, SelectedFilters } from '../components/FacetMenu';
-import { useModalDialog } from '../components/overlay';
 import { api, statusLabels, statusOrder } from '../shared/api';
 import type { ItemStatus, ItemSummary, WorkspaceConfig } from '../lib/types';
 import { sourcesShownIn } from '../lib/sources';
@@ -23,17 +22,15 @@ import { RunWithHarnessDialog } from '../features/workstream/RunWithHarnessDialo
 import { QueueView } from '../features/workstream/QueueView';
 import { useTaskActions } from '../features/workstream/useTaskActions';
 import { RunDrawer } from '../features/harness/RunDrawer';
-import { WorkspaceOwnSettings } from '../features/workspaces/WorkspaceOwnSettings';
 import { canStartTask, startPending } from '../features/harness/harnessState';
 import type { HarnessRunTab as HarnessRunTabId } from '../app/router';
 import type { HarnessTask } from '../lib/types';
 import { NewWorkItemDialog } from '../features/workstream/NewWorkItemDialog';
-import { SourceItemsDialog } from '../features/workstream/SourceItemsDialog';
+import { ConfigureWorkspaceDialog, type ConfigureSection } from '../features/workstream/ConfigureWorkspaceDialog';
 import { useSavedFilters } from '../features/workstream/useSavedFilters';
 import { useBoardDrag } from '../features/workstream/useBoardDrag';
 import '../features/harness/harness.css';
 import '../features/workstream/harnessCards.css';
-import { ModalLayer } from '../components/ModalLayer';
 import { type NewWorkItemDraft } from '../features/workstream/newWorkItem';
 import { useBoardView } from '../features/workstream/useBoardView';
 import { useWorkstreamCheckout } from '../features/workstream/useWorkstreamCheckout';
@@ -100,9 +97,7 @@ export function WorkstreamPage({ workspace, refreshKey, visibleStatuses = status
     }
     setTaskDrawer({ taskId: task.id, tab: task.runId ? 'plan' : 'ticket' });
   }, [cards]);
-  const [sourceItemsOpen, setSourceItemsOpen] = useState(false);
-  const [harnessSettingsOpen, setHarnessSettingsOpen] = useState(false);
-	const harnessSettingsDialog = useModalDialog(() => { setHarnessSettingsOpen(false); void harness.refresh(); }, true, harnessSettingsOpen);
+  const [configureSection, setConfigureSection] = useState<ConfigureSection | undefined>();
   const appliedFocusRef = useRef('');
   const text = query;
 
@@ -259,12 +254,12 @@ export function WorkstreamPage({ workspace, refreshKey, visibleStatuses = status
     }
   };
 
-  const openSourceItemsDialog = () => {
+  const openSourcesConfiguration = () => {
     if (!workspace || sourcesShownIn(workspace, 'workstream').length === 0) {
       onOpenWorkspaces?.();
       return;
     }
-    setSourceItemsOpen(true);
+    setConfigureSection('sources');
   };
 
   const toggleFilter = (key: FilterKey, value: string) => {
@@ -310,9 +305,9 @@ export function WorkstreamPage({ workspace, refreshKey, visibleStatuses = status
           <button className="secondary" onClick={scan}>
             <RotateCw size={16} /> Refresh
           </button>
-          {harnessOn && workspace && (
-            <button className="secondary" type="button" onClick={() => setHarnessSettingsOpen(true)} title="Configure AI and harness">
-              <Bot size={16} /> AI & harness
+          {workspace && (
+            <button className="secondary" type="button" onClick={() => setConfigureSection('sources')}>
+              <Settings2 size={16} /> Configure workspace
             </button>
           )}
           <button className="primary" onClick={() => setNewItemSeed({})}>
@@ -432,7 +427,7 @@ export function WorkstreamPage({ workspace, refreshKey, visibleStatuses = status
               ))}
             </WorkstreamColumn>
             {column === 'unsorted' && (
-              <button className="workstream-separator" type="button" onClick={() => void openSourceItemsDialog()} title="Configure source items">
+              <button className="workstream-separator" type="button" onClick={openSourcesConfiguration} title="Configure source items">
                 <span className="separator-arrow">▶</span>
                 <span className="separator-count">{grouped.get('unsorted')?.length ?? 0}</span>
                 <span className="separator-label">Configure source items</span>
@@ -463,26 +458,10 @@ export function WorkstreamPage({ workspace, refreshKey, visibleStatuses = status
           }}
         />
       )}
-      {harnessSettingsOpen && workspace && (
-        <ModalLayer><div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) { setHarnessSettingsOpen(false); void harness.refresh(); } }}>
-          <div ref={harnessSettingsDialog.ref as RefObject<HTMLDivElement>} className="modal-panel workspace-settings-modal" role="dialog" aria-modal="true" aria-label="AI and harness">
-            <header>
-              <div>
-                <h2>AI and harness</h2>
-                <span>{workspace.name}</span>
-              </div>
-              <button data-autofocus className="icon-button" type="button" onClick={() => { setHarnessSettingsOpen(false); void harness.refresh(); }} aria-label="Close AI and harness">
-                <X size={16} />
-              </button>
-            </header>
-            <WorkspaceOwnSettings workspace={workspace} />
-          </div>
-        </div></ModalLayer>
-      )}
-      {sourceItemsOpen && workspace && (
-        <SourceItemsDialog workspace={workspace} initialDirectory={preferredSourceForConfiguration} onClose={() => setSourceItemsOpen(false)} onSaved={async (message, done) => {
+      {configureSection && workspace && (
+        <ConfigureWorkspaceDialog workspace={workspace} section={configureSection} initialDirectory={preferredSourceForConfiguration} harnessStatus={harness.state.status} onClose={() => { setConfigureSection(undefined); void harness.refresh(); }} onSaved={async (message, done) => {
           setScanState(message);
-          if (done) setSourceItemsOpen(false);
+          if (done) setConfigureSection(undefined);
           await onWorkspacesChanged();
           await reloadPlans();
         }} />
