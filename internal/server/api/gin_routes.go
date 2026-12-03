@@ -71,7 +71,9 @@ func policyForRoute(route routeSpec) (routePolicy, bool) {
 		}
 	case "git":
 		policy.capability = models.CapabilityGit
-	case "audit", "navigation", "canvas", "state", "search", "workspace", "workspace-files", "workspace-search", "workspace-health", "item", "item-search", "jira", "knowledge", "workspace-stream":
+	case "navigation":
+		// Saved filters and recent items belong to the person who made them, so reading the board is enough.
+	case "audit", "canvas", "state", "search", "workspace", "workspace-files", "workspace-search", "workspace-health", "item", "item-search", "jira", "knowledge", "workspace-stream":
 		if isMutatingMethod(route.method) {
 			policy.capability = models.CapabilityWrite
 		}

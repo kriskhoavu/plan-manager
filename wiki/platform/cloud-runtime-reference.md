@@ -45,6 +45,8 @@ Identity headers count only from a remote address inside a trusted proxy network
 | editor | `read`, `harness`           |
 | admin  | `read`, `harness`, `system` |
 
+[live] `read` covers a person's own saved filters and recent items, which are stored per user. A viewer saves and deletes their own, and never another person's. Evidence: `internal/server/api/gin_routes.go:74`, `internal/navigation/navigation_controller.go:27`.
+
 Every other capability is off for every role: terminal, AI session, Git, write, runtime, verification and workspace registration. Their routes answer 403. A changing request to a workspace execution route outside `/api/harness/` answers 503 even when the role passes. `/api/state` reports the mode and the capabilities, and the UI hides the controls they turn off. Evidence: `internal/server/api/cloud_auth.go:56`, `internal/server/api/cloud_auth.go:247`.
 
 ## Hosted Workspaces
