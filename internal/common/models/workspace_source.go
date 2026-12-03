@@ -17,9 +17,29 @@ const (
 )
 
 // A bare string is a path with defaults: plans shows in Workstream, wiki in Knowledge, others in both.
+// PlanBranches names the branches whose copy of the source the board also reads. Nil means the default patterns for
+// a Workstream source; an empty list reads the checkout only.
 type WorkspaceSource struct {
-	Path    string          `json:"path" yaml:"path"`
-	ShownIn []SourceSurface `json:"shownIn" yaml:"shownIn"`
+	Path         string          `json:"path" yaml:"path"`
+	ShownIn      []SourceSurface `json:"shownIn" yaml:"shownIn"`
+	PlanBranches []string        `json:"planBranches,omitempty" yaml:"planBranches,omitempty"`
+}
+
+// DefaultPlanBranches are the branches a person or the harness writes plans on before they merge.
+func DefaultPlanBranches() []string {
+	return []string{"harness/*", "feature/*"}
+}
+
+// PlanBranchPatterns are the branch patterns the board reads this source on. Each matches a local branch and the
+// same name on origin.
+func (s WorkspaceSource) PlanBranchPatterns() []string {
+	if s.PlanBranches != nil {
+		return append([]string{}, s.PlanBranches...)
+	}
+	if s.ShowsIn(SourceSurfaceWorkstream) {
+		return DefaultPlanBranches()
+	}
+	return []string{}
 }
 
 func DefaultShownIn(sourcePath string) []SourceSurface {
@@ -59,8 +79,12 @@ func (s WorkspaceSource) ShowsIn(surface SourceSurface) bool {
 }
 
 func (s WorkspaceSource) Normalized() (WorkspaceSource, error) {
+	planBranches, err := normalizePlanBranches(s.Path, s.PlanBranches)
+	if err != nil {
+		return WorkspaceSource{}, err
+	}
 	if len(s.ShownIn) == 0 {
-		return WorkspaceSource{Path: s.Path, ShownIn: DefaultShownIn(s.Path)}, nil
+		return WorkspaceSource{Path: s.Path, ShownIn: DefaultShownIn(s.Path), PlanBranches: planBranches}, nil
 	}
 	seen := map[SourceSurface]bool{}
 	for _, surface := range s.ShownIn {
@@ -77,12 +101,38 @@ func (s WorkspaceSource) Normalized() (WorkspaceSource, error) {
 			shownIn = append(shownIn, surface)
 		}
 	}
-	return WorkspaceSource{Path: s.Path, ShownIn: shownIn}, nil
+	return WorkspaceSource{Path: s.Path, ShownIn: shownIn, PlanBranches: planBranches}, nil
+}
+
+// normalizePlanBranches trims and deduplicates patterns. A pattern is a branch name in which * matches any run of
+// characters, slashes included. It names a local branch; the origin copy is implied.
+func normalizePlanBranches(sourcePath string, patterns []string) ([]string, error) {
+	if patterns == nil {
+		return nil, nil
+	}
+	normalized := make([]string, 0, len(patterns))
+	seen := map[string]bool{}
+	for _, pattern := range patterns {
+		pattern = strings.TrimSpace(pattern)
+		if pattern == "" {
+			continue
+		}
+		if strings.HasPrefix(pattern, "refs/") || strings.HasPrefix(pattern, "origin/") || strings.HasPrefix(pattern, "/") ||
+			strings.HasSuffix(pattern, "/") || strings.Contains(pattern, "..") || strings.ContainsAny(pattern, " \t~^:?[\\") {
+			return nil, fmt.Errorf("source %q: invalid plan branch pattern %q", sourcePath, pattern)
+		}
+		if !seen[pattern] {
+			seen[pattern] = true
+			normalized = append(normalized, pattern)
+		}
+	}
+	return normalized, nil
 }
 
 type workspaceSourceRecord struct {
-	Path    string          `json:"path" yaml:"path"`
-	ShownIn []SourceSurface `json:"shownIn,omitempty" yaml:"shownIn,omitempty"`
+	Path         string          `json:"path" yaml:"path"`
+	ShownIn      []SourceSurface `json:"shownIn,omitempty" yaml:"shownIn,omitempty"`
+	PlanBranches *[]string       `json:"planBranches,omitempty" yaml:"planBranches,omitempty"`
 }
 
 func (s WorkspaceSource) MarshalJSON() ([]byte, error) {
@@ -90,7 +140,15 @@ func (s WorkspaceSource) MarshalJSON() ([]byte, error) {
 	if len(shownIn) == 0 {
 		shownIn = DefaultShownIn(s.Path)
 	}
-	return json.Marshal(workspaceSourceRecord{Path: s.Path, ShownIn: shownIn})
+	return json.Marshal(workspaceSourceRecord{Path: s.Path, ShownIn: shownIn, PlanBranches: planBranchesRecord(s.PlanBranches)})
+}
+
+func planBranchesRecord(patterns []string) *[]string {
+	if patterns == nil {
+		return nil
+	}
+	copied := append([]string{}, patterns...)
+	return &copied
 }
 
 func (s *WorkspaceSource) UnmarshalJSON(data []byte) error {
@@ -116,7 +174,7 @@ func (s WorkspaceSource) MarshalYAML() (any, error) {
 	if len(shownIn) == 0 {
 		shownIn = DefaultShownIn(s.Path)
 	}
-	return workspaceSourceRecord{Path: s.Path, ShownIn: shownIn}, nil
+	return workspaceSourceRecord{Path: s.Path, ShownIn: shownIn, PlanBranches: planBranchesRecord(s.PlanBranches)}, nil
 }
 
 func (s *WorkspaceSource) UnmarshalYAML(node *yaml.Node) error {
@@ -137,10 +195,14 @@ func (s *WorkspaceSource) UnmarshalYAML(node *yaml.Node) error {
 }
 
 func fromRecord(record workspaceSourceRecord) WorkspaceSource {
+	source := WorkspaceSource{Path: record.Path, ShownIn: record.ShownIn}
 	if len(record.ShownIn) == 0 {
-		return NewWorkspaceSource(record.Path)
+		source = NewWorkspaceSource(record.Path)
 	}
-	return WorkspaceSource{Path: record.Path, ShownIn: record.ShownIn}
+	if record.PlanBranches != nil {
+		source.PlanBranches = append([]string{}, (*record.PlanBranches)...)
+	}
+	return source
 }
 
 func (w WorkspaceConfig) SourcePaths() []string {

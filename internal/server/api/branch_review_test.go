@@ -81,8 +81,9 @@ func TestCheckoutReviewAndExplicitImportRoutes(t *testing.T) {
 		t.Fatalf("snapshot leaked into operational items: status=%d body=%s", operationalItems.Code, operationalItems.Body.String())
 	}
 	snapshotDetail := branchReviewRequest(t, handler, http.MethodGet, "/api/items/"+result.Items[0].ID, "")
-	if snapshotDetail.Code != http.StatusConflict || !bytes.Contains(snapshotDetail.Body.Bytes(), []byte(`"code":"snapshot_review_only"`)) {
-		t.Fatalf("snapshot detail status=%d body=%s", snapshotDetail.Code, snapshotDetail.Body.String())
+	var snapshotItem models.ItemDetail
+	if snapshotDetail.Code != http.StatusOK || json.Unmarshal(snapshotDetail.Body.Bytes(), &snapshotItem) != nil || snapshotItem.Editable || snapshotItem.Branch != "feature" || snapshotItem.MetadataRevision != "" {
+		t.Fatalf("snapshot detail is not read only: status=%d body=%s", snapshotDetail.Code, snapshotDetail.Body.String())
 	}
 	snapshotDiff := branchReviewRequest(t, handler, http.MethodGet, "/api/items/"+result.Items[0].ID+"/diff", "")
 	if snapshotDiff.Code != http.StatusConflict || !bytes.Contains(snapshotDiff.Body.Bytes(), []byte(`"code":"snapshot_review_only"`)) {

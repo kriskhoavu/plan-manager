@@ -13,7 +13,9 @@ export function toWorkspaceSource(source: WorkspaceSourceLike): WorkspaceSource 
   if (typeof source === 'string') return { path: source, shownIn: defaultShownIn(source) };
   const path = typeof source?.path === 'string' ? source.path : '';
   const shownIn = Array.isArray(source?.shownIn) ? source.shownIn.filter((surface): surface is SourceSurface => sourceSurfaces.includes(surface)) : [];
-  return { path, shownIn: shownIn.length > 0 ? sourceSurfaces.filter((surface) => shownIn.includes(surface)) : defaultShownIn(path) };
+  const normalized: WorkspaceSource = { path, shownIn: shownIn.length > 0 ? sourceSurfaces.filter((surface) => shownIn.includes(surface)) : defaultShownIn(path) };
+  if (Array.isArray(source?.planBranches)) normalized.planBranches = source.planBranches.filter((pattern): pattern is string => typeof pattern === 'string');
+  return normalized;
 }
 
 export function normalizeSources(sources: unknown): WorkspaceSource[] {

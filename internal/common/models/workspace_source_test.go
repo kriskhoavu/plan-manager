@@ -89,3 +89,36 @@ func TestDefaultShownInMatchesTheDirectoryName(t *testing.T) {
 		t.Fatalf("wiki/ = %v", got)
 	}
 }
+
+func TestWorkspaceSourcePlanBranches(t *testing.T) {
+	var config WorkspaceConfig
+	if err := json.Unmarshal([]byte(`{"sources":["plans","wiki",{"path":"specs","planBranches":["feature/*"]},{"path":"notes","planBranches":[]}]}`), &config); err != nil {
+		t.Fatal(err)
+	}
+	want := [][]string{{"harness/*", "feature/*"}, {}, {"feature/*"}, {}}
+	for index, source := range config.Sources {
+		if got := source.PlanBranchPatterns(); !reflect.DeepEqual(got, want[index]) {
+			t.Fatalf("%s patterns = %v, want %v", source.Path, got, want[index])
+		}
+	}
+	encoded, err := json.Marshal(config.Sources)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(encoded) != `[{"path":"plans","shownIn":["workstream"]},{"path":"wiki","shownIn":["knowledge"]},{"path":"specs","shownIn":["workstream","knowledge"],"planBranches":["feature/*"]},{"path":"notes","shownIn":["workstream","knowledge"],"planBranches":[]}]` {
+		t.Fatalf("encoded = %s", encoded)
+	}
+	var decoded []WorkspaceSource
+	if err := yaml.Unmarshal([]byte("- path: plans\n  planBranches: [\" harness/* \", harness/*]\n"), &decoded); err != nil {
+		t.Fatal(err)
+	}
+	normalized, err := decoded[0].Normalized()
+	if err != nil || !reflect.DeepEqual(normalized.PlanBranches, []string{"harness/*"}) {
+		t.Fatalf("normalized = %v, %v", normalized.PlanBranches, err)
+	}
+	for _, bad := range []string{"origin/feature/*", "refs/heads/x", "a..b", "feature/", "a b"} {
+		if _, err := (WorkspaceSource{Path: "plans", PlanBranches: []string{bad}}).Normalized(); err == nil {
+			t.Errorf("pattern %q was accepted", bad)
+		}
+	}
+}

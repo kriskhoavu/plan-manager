@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -130,4 +131,49 @@ func (g *GitAdapter) ApplyStashContext(ctx context.Context, workspacePath, ref s
 	}
 	_, err := g.runContextLimited(ctx, workspacePath, 1<<20, "stash", "apply", "--index", ref)
 	return err
+}
+
+// BranchHead is one local or origin branch with the commit it points at.
+type BranchHead struct {
+	// Name is the short name: feature/X for a local branch, origin/feature/X for its copy on origin.
+	Name        string
+	Ref         string
+	Commit      string
+	CommittedAt time.Time
+	Remote      bool
+}
+
+// ListBranchHeadsContext lists local branches and origin's branches, without origin/HEAD.
+func (g *GitAdapter) ListBranchHeadsContext(ctx context.Context, workspacePath string) ([]BranchHead, error) {
+	out, err := g.runContextLimited(ctx, workspacePath, 8<<20, "for-each-ref",
+		"--format=%(refname)%00%(objectname)%00%(committerdate:unix)", "refs/heads", "refs/remotes/origin")
+	if err != nil {
+		return nil, err
+	}
+	heads := []BranchHead{}
+	for _, line := range strings.Split(string(out), "\n") {
+		parts := strings.Split(strings.TrimSpace(line), "\x00")
+		if len(parts) != 3 || parts[0] == "" {
+			continue
+		}
+		ref := parts[0]
+		head := BranchHead{Ref: ref, Commit: parts[1]}
+		switch {
+		case strings.HasPrefix(ref, "refs/heads/"):
+			head.Name = strings.TrimPrefix(ref, "refs/heads/")
+		case strings.HasPrefix(ref, "refs/remotes/origin/"):
+			head.Name = "origin/" + strings.TrimPrefix(ref, "refs/remotes/origin/")
+			head.Remote = true
+			if head.Name == "origin/HEAD" {
+				continue
+			}
+		default:
+			continue
+		}
+		if seconds, err := strconv.ParseInt(parts[2], 10, 64); err == nil {
+			head.CommittedAt = time.Unix(seconds, 0).UTC()
+		}
+		heads = append(heads, head)
+	}
+	return heads, nil
 }

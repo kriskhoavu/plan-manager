@@ -57,7 +57,7 @@ func (r *Registry) validate(input models.WorkspaceInput) (models.WorkspaceConfig
 	}
 	cleanDirs := make([]models.WorkspaceSource, 0, len(validatedSources))
 	for index, source := range validatedSources {
-		normalized, err := models.WorkspaceSource{Path: source.Relative, ShownIn: input.Sources[index].ShownIn}.Normalized()
+		normalized, err := models.WorkspaceSource{Path: source.Relative, ShownIn: input.Sources[index].ShownIn, PlanBranches: input.Sources[index].PlanBranches}.Normalized()
 		if err != nil {
 			return models.WorkspaceConfig{}, err
 		}

@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"sync"
 	"testing"
@@ -730,7 +731,12 @@ func TestSQLiteSharedAppOwnedRepositoryContract(t *testing.T) {
 func runSQLAppOwnedRepositoryContract(t *testing.T, state *AppOwnedState, prefix string) {
 	t.Helper()
 	now := time.Now().UTC().Truncate(time.Millisecond)
-	workspace := models.WorkspaceConfig{ID: prefix + "-workspace", Name: "Contract", Path: ".../contract", BaselineBranch: "main", RegistrationMode: models.WorkspaceRegistrationModeExisting, Sources: models.SourceList("plans"), ClonePathManaged: true, CreatedAt: now}
+	sources := []models.WorkspaceSource{
+		{Path: "plans", ShownIn: []models.SourceSurface{models.SourceSurfaceWorkstream}},
+		{Path: "specs", ShownIn: []models.SourceSurface{models.SourceSurfaceWorkstream}, PlanBranches: []string{"feature/*"}},
+		{Path: "notes", ShownIn: []models.SourceSurface{models.SourceSurfaceWorkstream}, PlanBranches: []string{}},
+	}
+	workspace := models.WorkspaceConfig{ID: prefix + "-workspace", Name: "Contract", Path: ".../contract", BaselineBranch: "main", RegistrationMode: models.WorkspaceRegistrationModeExisting, Sources: sources, ClonePathManaged: true, CreatedAt: now}
 	workspaces := state.Workspaces.(*SQLiteWorkspaceRepository)
 	if err := workspaces.upsert(workspace); err != nil {
 		t.Fatal(err)
@@ -738,6 +744,9 @@ func runSQLAppOwnedRepositoryContract(t *testing.T, state *AppOwnedState, prefix
 	loadedWorkspace, ok, err := workspaces.Get(workspace.ID)
 	if err != nil || !ok || !loadedWorkspace.ClonePathManaged {
 		t.Fatalf("workspace=%#v ok=%v err=%v", loadedWorkspace, ok, err)
+	}
+	if !reflect.DeepEqual(loadedWorkspace.Sources, sources) {
+		t.Fatalf("plan branches round trip = %#v", loadedWorkspace.Sources)
 	}
 	item := models.ItemDetail{ItemSummary: models.ItemSummary{ID: prefix + "-item", WorkspaceID: workspace.ID, Branch: "main", Title: "Contract", SourceMode: "working_tree", Editable: true, UpdatedAt: now}}
 	if err := state.Items.ReplaceWorkspaceBranch(workspace.ID, "main", []models.ItemDetail{item}, models.BranchScanMetadata{WorkspaceID: workspace.ID, Branch: "main", SourceMode: "working_tree", Editable: true, ScannedAt: now}); err != nil {

@@ -79,20 +79,33 @@ func (s *Service) loadCheckout(ctx context.Context, id, requestedBranch string, 
 			return ErrBranchReviewRequired
 		}
 		result, err = s.load(ctx, workspace, currentCheckoutBranch, currentCheckoutBranch, force, false)
-		return err
+		if err != nil {
+			return err
+		}
+		branches, warnings := s.loadPlanBranches(ctx, workspace, currentCheckoutBranch)
+		result.Items = mergePlans(result.Items, branches)
+		result.ItemCount = len(result.Items)
+		result.Warnings = append(result.Warnings, warnings...)
+		return nil
 	})
 	return result, err
 }
 
-// syncCheckout brings the checkout up to its remote. A hosted workspace is the server's own clone, which nobody
-// edits, so it moves to origin's baseline branch. A person's checkout only fast-forwards its current branch, and a
-// branch without an upstream is left alone. A failure is a warning: the scan still runs on what is on disk.
+// syncCheckout brings the checkout and origin's branches up to the remote. A hosted workspace is the server's own
+// clone, which nobody edits, so it moves to origin's baseline branch. A person's checkout fetches origin, then only
+// fast-forwards its current branch, and a branch without an upstream is left alone. A failure is a warning: the scan
+// still runs on what is on disk.
 func (s *Service) syncCheckout(ctx context.Context, workspace models.WorkspaceConfig) *models.ScanWarning {
 	if workspace.AccessMode == models.WorkspaceAccessModeHosted {
 		if err := s.git.ResetToRemoteContext(ctx, workspace.Path, workspace.BaselineBranch); err != nil {
 			return &models.ScanWarning{Message: "Could not fetch origin/" + workspace.BaselineBranch + ": " + firstLine(err)}
 		}
 		return nil
+	}
+	if s.git.HasRemoteContext(ctx, workspace.Path, "origin") {
+		if err := s.git.FetchOriginContext(ctx, workspace.Path); err != nil {
+			return &models.ScanWarning{Message: "Could not fetch origin: " + firstLine(err)}
+		}
 	}
 	if !s.git.HasUpstreamContext(ctx, workspace.Path) {
 		return nil

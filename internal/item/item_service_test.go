@@ -650,8 +650,12 @@ func TestSnapshotFileContentResolvesNestedDocsPath(t *testing.T) {
 	}}, models.BranchScanMetadata{ScannedAt: time.Now().UTC()}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := service.Detail("snapshot-docs"); !errors.Is(err, ErrSnapshotReviewOnly) {
+	detail, err := service.Detail("snapshot-docs")
+	if err != nil {
 		t.Fatalf("snapshot detail error = %v", err)
+	}
+	if detail.Editable || detail.Branch != "main" || detail.MetadataRevision != "" {
+		t.Fatalf("snapshot detail = editable %v, branch %q, revision %q", detail.Editable, detail.Branch, detail.MetadataRevision)
 	}
 
 	tree, err := service.Files("snapshot-docs", commit)

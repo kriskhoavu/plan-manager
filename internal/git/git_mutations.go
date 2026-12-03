@@ -258,6 +258,12 @@ func (g *GitAdapter) FastForwardContext(ctx context.Context, workspacePath strin
 	return err
 }
 
+// FetchOriginContext fetches origin and prunes branches it no longer has, so origin's plan branches are current.
+func (g *GitAdapter) FetchOriginContext(ctx context.Context, workspacePath string) error {
+	_, err := g.runContextLimitedFor(ctx, workspacePath, syncTimeout, 1<<20, "fetch", "--prune", "origin")
+	return err
+}
+
 // ResetToRemoteContext fetches origin and points branch at origin/branch, discarding local changes.
 // Only a checkout nobody edits, such as a hosted workspace, may use it.
 func (g *GitAdapter) ResetToRemoteContext(ctx context.Context, workspacePath, branch string) error {

@@ -78,11 +78,11 @@ func (s *Service) Detail(id string) (models.ItemDetail, error) {
 	if err != nil {
 		return models.ItemDetail{}, err
 	}
-	if item.SourceMode == "snapshot" {
-		return models.ItemDetail{}, ErrSnapshotReviewOnly
-	}
 	item.Description = s.fullDescription(workspace, item)
-	if s.writer != nil {
+	// A plan on another branch is read from its commit and never written, so it carries no revision.
+	if item.SourceMode == "snapshot" {
+		item.MetadataRevision = ""
+	} else if s.writer != nil {
 		if revision, revisionErr := s.writer.MetadataRevision(workspace, item); revisionErr == nil {
 			item.MetadataRevision = revision
 		}

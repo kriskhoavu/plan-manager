@@ -64,6 +64,7 @@ export interface RecentItem {
 }
 
 export type SourceSurface = 'workstream' | 'knowledge';
-export interface WorkspaceSource { path: string; shownIn: SourceSurface[]; }
+// planBranches absent: the default patterns for a Workstream source. An empty list reads the checkout only.
+export interface WorkspaceSource { path: string; shownIn: SourceSurface[]; planBranches?: string[]; }
 // The server accepts a bare path. Read sources through lib/sources.ts.
 export type WorkspaceSourceLike = string | WorkspaceSource;

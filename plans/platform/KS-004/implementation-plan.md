@@ -17,7 +17,7 @@ B1 plans on every branch ──▶ B2 one card ──▶ B3 item page
 
 | Phase | Name                     | Track    | Status  | Verification                              |
 |-------|--------------------------|----------|---------|-------------------------------------------|
-| B1    | Plans on every branch    | Backend  | Pending | `make verify`, `make test-postgres`       |
+| B1    | Plans on every branch    | Backend  | Done    | `make verify`, `make test-postgres`       |
 | B2    | One card                 | Frontend | Pending | `make verify`                             |
 | B3    | The item page            | Frontend | Pending | `make verify`                             |
 | B4    | Configure workspace      | Both     | Pending | `make verify`                             |
@@ -35,13 +35,13 @@ B1 plans on every branch ──▶ B2 one card ──▶ B3 item page
 
 ### Deliverables
 
-- [ ] `WorkspaceSource` gains `planBranches`, default `harness/*` and `feature/*`. The registry, the workspaces file
+- [x] `WorkspaceSource` gains `planBranches`, default `harness/*` and `feature/*`. The registry, the workspaces file
       and both storage backends keep it. A pattern matches local branches and `origin/<pattern>`.
-- [ ] The checkout load scans each matching branch with the Git tree reader, cached per branch and commit like today's
+- [x] The checkout load scans each matching branch with the Git tree reader, cached per branch and commit like today's
       branch scans, and merges plans by key: the checkout first, then the newest commit.
-- [ ] Each item carries its branch and whether it is editable. Writes to an item off the checkout are refused.
-- [ ] Refresh fetches `origin --prune` before the existing pull or reset, when the workspace has an `origin`.
-- [ ] Tests: a plan on `harness/X` and one on `origin/feature/Y` show; the checkout wins over a branch; the newest
+- [x] Each item carries its branch and whether it is editable. Writes to an item off the checkout are refused.
+- [x] Refresh fetches `origin --prune` before the existing pull or reset, when the workspace has an `origin`.
+- [x] Tests: a plan on `harness/X` and one on `origin/feature/Y` show; the checkout wins over a branch; the newest
       branch wins between branches; an unchanged branch is not read again; a write off the checkout is refused.
 
 ## Phase B2 — One card
