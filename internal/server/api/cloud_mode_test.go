@@ -129,6 +129,18 @@ func TestCloudServerTakesHarnessChangesButNoReviewSession(t *testing.T) {
 
 }
 
+func TestCloudViewerLoadsTheBoardsPlans(t *testing.T) {
+	apiHandler, workspace, _, _ := reliabilityTestAPI(t)
+	handler := withTestRuntime(apiHandler, testCloudRuntimeConfig()).Routes()
+	for _, path := range []string{"/workstream/checkout", "/workstream/branch"} {
+		response := httptest.NewRecorder()
+		handler.ServeHTTP(response, cloudRequestWithBody(http.MethodPost, "/api/workspaces/"+workspace.ID+path, models.CloudRoleViewer, `{}`))
+		if response.Code == http.StatusForbidden || response.Code == http.StatusUnauthorized {
+			t.Fatalf("%s status = %d body = %s", path, response.Code, response.Body.String())
+		}
+	}
+}
+
 func cloudRequestWithBody(method, path string, role models.CloudRole, body string) *http.Request {
 	request := cloudRequest(method, path, role)
 	request.Body = io.NopCloser(strings.NewReader(body))

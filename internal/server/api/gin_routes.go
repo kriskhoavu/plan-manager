@@ -47,6 +47,13 @@ func (a *API) registerGinRoutes(api *gin.RouterGroup) {
 	}
 }
 
+// These workspace routes take a POST body but only scan a branch for the board.
+var readOnlyWorkspacePosts = map[string]bool{
+	"/workspaces/:id/workstream/branch":   true,
+	"/workspaces/:id/workstream/checkout": true,
+	"/workspaces/:id/reviews/branch":      true,
+}
+
 // A route family fails registration until its policy is declared here, even for GET.
 func policyForRoute(route routeSpec) (routePolicy, bool) {
 	policy := routePolicy{capability: models.CapabilityRead, csrf: isMutatingMethod(route.method)}
@@ -73,7 +80,12 @@ func policyForRoute(route routeSpec) (routePolicy, bool) {
 		policy.capability = models.CapabilityGit
 	case "navigation":
 		// Saved filters and recent items belong to the person who made them, so reading the board is enough.
-	case "audit", "canvas", "state", "search", "workspace", "workspace-files", "workspace-search", "workspace-health", "item", "item-search", "jira", "knowledge", "workspace-stream":
+	case "workspace":
+		// Loading the board's plans scans a branch and changes no file, so reading is enough.
+		if isMutatingMethod(route.method) && !readOnlyWorkspacePosts[route.path] {
+			policy.capability = models.CapabilityWrite
+		}
+	case "audit", "canvas", "state", "search", "workspace-files", "workspace-search", "workspace-health", "item", "item-search", "jira", "knowledge", "workspace-stream":
 		if isMutatingMethod(route.method) {
 			policy.capability = models.CapabilityWrite
 		}
