@@ -11,6 +11,10 @@ Runs Kode Stream in Local mode inside Docker on `127.0.0.1:4317`. A host directo
 state. To keep it, run the app's storage sync first. See the
 [storage reference](../../../../wiki/platform/storage-reference.md).
 
+Under `datadir` the board shows plan cards only, because tickets and runs come from the harness, which needs SQLite.
+The board's Configure workspace, under AI & Harness, offers the copy into SQLite. Restart the stack with
+`KODE_STREAM_STORAGE_OPTION=database make up` afterwards.
+
 ## Workspace Mount
 
 The repository root is mounted by default. To mount another directory:

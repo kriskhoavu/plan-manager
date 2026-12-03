@@ -12,10 +12,10 @@ making implementation changes.
   coding CLIs (Claude Code, Codex, OpenCode) headless in `harness/*` worktrees from plan to draft pull request, with a
   person approving each gate. Agents never commit; the harness has no model runtime and does not use `agent-plane`.
   Only `internal/server`, `internal/server/api` and `internal/storage` import it. It has no page of its own: the Workstream
-  board shows either Tasks, the harness's tickets in the columns their runs have reached, or Plans, the branch's plans
-  moved by hand, each as a Board or a List (the Tasks list is the Task Queue), and its settings live under Settings:
-  defaults for every workspace, and each workspace's own choices over them, role skills included; an unmapped role keeps
-  the built-in instructions. `.kode-stream/settings.yaml` shares chosen parts through a repository, on export and import
+  board shows one card per key, joining the ticket, the plan on any plan branch (`planBranches`) and the run, and each
+  key opens one item page with Plan and Run tabs. A run whose plan is on another branch starts from that branch. Its
+  settings live under Settings and in the board's Configure workspace: defaults for every workspace, and each
+  workspace's own choices over them, role skills included; an unmapped role keeps the built-in instructions. `.kode-stream/settings.yaml` shares chosen parts through a repository, on export and import
   only. See
   [the harness page](wiki/platform/harness.md).
 - Two modes share one binary and one storage abstraction. Local mode is a single-user server over local

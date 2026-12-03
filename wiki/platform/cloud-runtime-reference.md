@@ -9,7 +9,8 @@ sourceRef: |
   PM-032 (plan retired) | Deployment
   KS-001 | Headless profile
   KS-003 | Cloud is headless
-lastVerified: 2026-12-03
+  KS-004 | Plans on every branch
+lastVerified: 2026-12-04
 ---
 
 ## Cloud Model
@@ -54,6 +55,8 @@ Every other capability is off for every role: terminal, AI session, Git, write, 
 <!-- keywords: kode_stream_workspaces_file, hosted, clone, registry -->
 
 [live] The server reads `KODE_STREAM_WORKSPACES_FILE` at start and clones each declared workspace into its data directory. Each hosted workspace has access mode `hosted`. Evidence: `internal/server/server.go:203`, `internal/workspace/hosted/sync.go:99`.
+
+[live] A hosted workspace's `folders` are its sources, `plans` when the file names none. Each folder may set `planBranches`, by default `harness/*` and `feature/*`. **Refresh** fetches `origin`, so the board shows plans on `origin/feature/*` as soon as they are pushed. Configure workspace shows the sources and the declared harness settings read only. Evidence: `internal/workspace/hosted/file.go:106`, `internal/workstream/workstream_service.go:98`.
 
 [live] Every person sees every hosted workspace. Nobody registers a workspace from the browser. Evidence: `internal/server/api/workspace_controller.go:79`.
 

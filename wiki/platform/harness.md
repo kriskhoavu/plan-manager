@@ -10,7 +10,8 @@ sourceRef: |
   PM-044 | Solution 03 bot contract
   KS-001 | Harness on a server
   KS-003 | Cloud is headless
-lastVerified: 2026-12-03
+  KS-004 | One board, one item page
+lastVerified: 2026-12-04
 ---
 
 ## What It Does
@@ -84,6 +85,8 @@ A gate can be decided on the Workstream board or from Webex through the bot. The
 
 [live] Agents never commit, push or switch branches. The harness commits on `harness/*` branches only, after an approved plan, an approved build, passing tests and a Review decision. Evidence: `internal/harness/adapters/worktree/gitworktree/gitworktree.go:66`.
 
+[live] A run starts its worktree from the baseline. When the key's plan is on a branch other than the checkout, such as `feature/<KEY>`, the run starts from that plan's commit instead, after a fetch of `origin`. The Planner's brief then names the plan folder and asks it to continue the plan in place. The run still cuts and pushes its own branch and never pushes to the branch it started from. Evidence: `internal/harness/work.go:207`, `internal/workstream/plan_branches.go:169`.
+
 [live] No prompt, brief or transcript is stored. An agent run keeps its usage, cost, bounded report and the path of the CLI's transcript. Evidence: `internal/harness/domain/agent_run.go:51`.
 
 [live] The harness needs SQLite or Postgres. Under `datadir` it reports itself unsupported. Evidence: `internal/harness/harness.go:153`.
@@ -94,22 +97,34 @@ A gate can be decided on the Workstream board or from Webex through the bot. The
 <!-- chunkId: platform-harness-where-it-shows -->
 <!-- keywords: workstream board, needs you, task queue, run page -->
 
-[live] The harness has no page of its own. A ticket is one card on the Workstream board, joined by Jira key to the item's identifier. Evidence: `web/src/features/workstream/harnessJoin.ts:44`, `web/src/pages/WorkstreamPage.tsx:75`.
+[live] The harness has no page of its own. The Workstream board shows one card per key. The key joins three layers without case: the ticket from the harness's task source, the plan in `plans/<scope>/<KEY>/` on one branch, and the run. Evidence: `web/src/features/workstream/harnessJoin.ts:149`, `web/src/pages/WorkstreamPage.tsx:77`.
 
-- A harness card shows who works on it, its stage and progress. It rings amber when it waits on a person, and pulses while an agent works.
-- **Needs you**, above the board, lists what waits on a person.
-- A task the Finder found that no plan holds is a dashed card in Unsorted. "Worked by" is a facet.
-- A card opens with its kind and key: "Plan · key" with a solid stripe, or "Jira ticket · key" with a hatched stripe. The key opens the plan's page or the task's panel.
+- A card opens with its kind and key: "Plan · key", or the ticket's source, such as "Jira ticket · key" or "Local folder ticket · key". A plan off the checkout names its branch on the card.
+- A card with a run shows who works on it, its stage and progress. It rings amber when it waits on a person, and pulses while an agent works.
+- **Needs you**, above the board, lists what waits on a person. "Worked by" is a facet.
 
-**Tasks · Plans** picks what the board shows, and each shows as a Board or a List. Evidence: `web/src/features/workstream/PlanListView.tsx:18`, `web/src/features/workstream/QueueView.tsx:16`.
+The columns are To do, Draft, In Progress, Review and Done. Evidence: `web/src/features/workstream/harnessJoin.ts:179`.
 
-- **Tasks** holds every task except dismissed and stale ones. The harness sets the column: To do before start, Draft until the plan is approved, In Progress while built and tested, Review while the pull request waits, Done when done. A stopped task stays where its run stopped.
-- The only manual move is dragging an unstarted task from To do to Draft, which starts it. The card reads Starting until a Planner takes it.
-- The Tasks list is the Task Queue: tasks in the order the harness takes them, each saying what it waits for. Active tasks show by default. Finished ones show under Finished or All.
-- **Plans** holds the branch's plans, which only a person moves, by drag or by the status menu.
+| The key has                | Column                                                        |
+|----------------------------|---------------------------------------------------------------|
+| A ticket only              | To do                                                         |
+| A plan                     | The plan's `status`, Draft when `plan.yaml` has none           |
+| A run that is not finished | Draft until the plan is approved, In Progress, then Review    |
+
+- A plan whose `status` the board does not know shows in Draft, with a warning on the card.
+- Dragging a card with an unstarted task from To do to Draft starts it. The card reads Starting until a Planner takes it.
+- Dragging a card without an active run writes its plan's `status`, only when the plan is on the checkout. While a run is active, the harness owns the column and the card does not drag.
+- The List layout shows the Task Queue, the tasks in the order the harness takes them, and then the plans without a task.
 - **Run** with the harness on a plan card creates its task (`POST /api/harness/tasks`).
-- **Configure AI & harness** beside To do opens the workspace's harness settings in a dialog.
-- **Refresh** first takes the remote's new commits, then re-indexes. A Local workspace fast-forwards its current branch with `git pull --ff-only`, unless the branch has no upstream. A hosted workspace in Cloud mode fetches `origin` and resets its baseline branch to it, because nobody edits that clone. A failed pull is a warning, and the scan runs on what is on disk. On Tasks, Refresh also polls the workspace's sources at once (`POST /api/harness/scout/poll`). Evidence: `internal/workstream/workstream_service.go:90`.
+- **Refresh** fetches `origin` with `--prune`, then re-indexes. A Local workspace then fast-forwards its current branch with `git pull --ff-only`, unless the branch has no upstream. A hosted workspace in Cloud mode resets its baseline branch to `origin`, because nobody edits that clone. A failed pull is a warning, and the scan runs on what is on disk. With the harness on, Refresh also polls the workspace's sources (`POST /api/harness/scout/poll`). Evidence: `internal/workstream/workstream_service.go:98`.
+
+[live] The board reads plans on every plan branch. Each Workstream source has branch patterns, `planBranches`, by default `harness/*` and `feature/*`, and each pattern also matches the same name on `origin`. The scan reads a matching branch from its Git tree, without a checkout, and reads it again only after a new commit. For one key, the checkout's plan wins, then the plan on the branch with the newest commit. A plan off the checkout is read only. Evidence: `internal/workstream/plan_branches.go:128`.
+
+**Configure workspace**, in the board's toolbar, holds two sections. **Configure source items** beside To do opens it on Sources. Evidence: `web/src/features/workstream/ConfigureWorkspaceDialog.tsx:23`.
+
+- **Sources**: each source's plan branches and how its folders split into board items.
+- **AI & Harness**: the workspace's own provider, harness switches, models and role skills. Under `datadir` it says the harness needs SQLite and offers the copy into SQLite.
+- A hosted workspace's sources and declared harness settings are read only.
 
 Task actions:
 
@@ -118,15 +133,18 @@ Task actions:
 - **Remove**, after a warning, stops any run and deletes the task with its runs, conversations, sessions, worktree and local branch (`POST /api/harness/tasks/{id}/remove`). If its issue still matches the Finder's search, the Finder adds it back. Evidence: `web/src/features/harness/RemoveTaskButton.tsx:12`.
 - Reset and Remove keep a pushed branch and a pull request at the remote.
 
-The plan a run writes is readable before the merge. **Read the plan** and a ticket card's Plan tab read the run's plan folder from its worktree, uncommitted work included, then from its branch.
+[live] Each key has one item page with two tabs, **Plan** and **Run**. Its header holds the key, the ticket link, the plan's branch and the pull request. Evidence: `web/src/features/item-workspace/KeyTabs.tsx:13`, `web/src/features/item-workspace/TicketKeyView.tsx:11`.
 
-`/harness/runs/{id}` opens the run full width, on the plan's item page or on its own page for a ticket without a plan. Evidence: `web/src/features/harness/RunWorkbench.tsx:20`, `web/src/app/router.ts:44`.
+| The key has                           | Opens on        | The other tab                                     |
+|---------------------------------------|-----------------|---------------------------------------------------|
+| A run that waits on you or is running | Run             | Plan                                              |
+| A plan, no run                        | Plan            | Run holds **Run with the harness**                |
+| A run, no plan                        | Run             | Plan shows the ticket until the harness writes it |
+| A plan off the checkout, no run       | Plan, read only | None. The header names the branch                 |
 
-- Under the title: the ticket link, the branch and the pull request.
-- Left panel: Plan (the plan folder), Changes (changed files with lines added and removed) and Agents (conversations grouped by step).
-- Middle: the chosen plan file (Preview, Source or Diff), code diff or conversation.
-- Right panel: Info, Jira with answered questions, Checker with every review, and Steps with status, rounds, time and cost.
-- Every other `/harness` path opens the board.
+- The plan a run writes is readable before the merge. The Run tab's Plan panel reads the run's plan folder from its worktree, uncommitted work included, then from its branch.
+- The Run tab is the run full width. Left panel: Plan, Changes and Agents. Middle: the chosen plan file, a code diff or a conversation. Right panel: Info, Jira, Checker and Steps.
+- `/harness/runs/{id}` opens the key's item page on the Run tab. Every other `/harness` path opens the board. Evidence: `web/src/App.tsx:57`.
 
 Each harness agent round is a **harness session**. [[workspace-agent-sessions]] explains how Agent Space lists them beside interactive sessions.
 

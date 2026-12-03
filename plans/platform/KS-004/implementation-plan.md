@@ -22,7 +22,7 @@ B1 plans on every branch ──▶ B2 one card ──▶ B3 item page
 | B3    | The item page            | Frontend | Done    | `make verify`                             |
 | B4    | Configure workspace      | Both     | Done    | `make verify`                             |
 | B5    | The harness continues    | Backend  | Partial | `make verify`, a Cloud stack run          |
-| B6    | Docs and wiki            | Docs     | Pending | `make verify`, both local stacks          |
+| B6    | Docs and wiki            | Docs     | Partial | `make verify`, both local stacks          |
 
 ## Terminology Lock
 
@@ -94,9 +94,9 @@ B1 plans on every branch ──▶ B2 one card ──▶ B3 item page
 
 ### Deliverables
 
-- [ ] Wiki: `harness.md` (the board, the item page), `storage-reference.md` (the board under `datadir`),
+- [x] Wiki: `harness.md` (the board, the item page), `storage-reference.md` (the board under `datadir`),
       `cloud-runtime-reference.md`; regenerate `wiki/index.md` and lint.
-- [ ] READMEs and the local stacks' READMEs. Both local stacks start and show the merged board.
+- [x] READMEs and the local stacks' READMEs. Both local stacks start and show the merged board.
 - [ ] Mark the plan done.
 
 ## Stop Points
