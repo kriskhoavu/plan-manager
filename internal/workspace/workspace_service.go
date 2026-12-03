@@ -22,7 +22,6 @@ type StateResult struct {
 	ItemCount      int                        `json:"itemCount"`
 	UpdatedAt      time.Time                  `json:"updatedAt"`
 	Mode           models.RuntimeMode         `json:"mode"`
-	Profile        models.CloudProfile        `json:"profile,omitempty"`
 	User           *models.CloudUser          `json:"user,omitempty"`
 	Role           models.CloudRole           `json:"role,omitempty"`
 	Capabilities   map[models.Capability]bool `json:"capabilities,omitempty"`

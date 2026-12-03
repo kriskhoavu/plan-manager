@@ -51,7 +51,7 @@ func (a *cloudController) cloudAuthMiddleware(policy routePolicy) gin.HandlerFun
 			c.Abort()
 			return
 		}
-		if !roleCanAccess(a.runtimeConfig.Profile, session.User.Role, policy) {
+		if !roleCanAccess(session.User.Role, policy) {
 			if strings.HasSuffix(c.FullPath(), "/commands") {
 				a.recordCloudCommand(session, c.Param("id"), "unknown", models.AuditStatusBlocked, "Cloud command was blocked")
 			}
@@ -59,7 +59,7 @@ func (a *cloudController) cloudAuthMiddleware(policy routePolicy) gin.HandlerFun
 			c.Abort()
 			return
 		}
-		if cloudHostedExecutionRoute(a.runtimeConfig.Profile, c.Request.Method, c.FullPath()) {
+		if cloudHostedExecutionRoute(c.Request.Method, c.FullPath()) {
 			ginJSON(c, http.StatusServiceUnavailable, map[string]string{"error": "Cloud workspace commands require Cloud Agent routing", "code": "unavailable"})
 			c.Abort()
 			return
@@ -227,39 +227,25 @@ func isMutatingMethod(method string) bool {
 	return method != http.MethodGet && method != http.MethodHead && method != http.MethodOptions
 }
 
-func roleCanAccess(profile models.CloudProfile, role models.CloudRole, policy routePolicy) bool {
-	return roleCapabilities(profile, role)[policy.capability]
+func roleCanAccess(role models.CloudRole, policy routePolicy) bool {
+	return roleCapabilities(role)[policy.capability]
 }
 
 // The server enforces these grants on every route; hiding a control in the UI is not the check.
-func roleCapabilities(profile models.CloudProfile, role models.CloudRole) map[models.Capability]bool {
+// A Cloud server holds a model credential and a push token, so nobody gets a shell, a session, Git or a file write.
+func roleCapabilities(role models.CloudRole) map[models.Capability]bool {
 	admin := role == models.CloudRoleAdmin
 	editor := admin || role == models.CloudRoleEditor
-	if profile == models.CloudProfileHeadless {
-		// A shared server holds a model credential and a push token, so nobody gets a shell, a session, Git or a file write.
-		return map[models.Capability]bool{
-			models.CapabilityRead:                  true,
-			models.CapabilityHarness:               editor,
-			models.CapabilitySystem:                admin,
-			models.CapabilityGit:                   false,
-			models.CapabilityWorkspaceRegistration: false,
-			models.CapabilityWrite:                 false,
-			models.CapabilityTerminal:              false,
-			models.CapabilityAI:                    false,
-			models.CapabilityRuntime:               false,
-			models.CapabilityVerification:          false,
-		}
-	}
 	return map[models.Capability]bool{
 		models.CapabilityRead:                  true,
-		models.CapabilityGit:                   true,
-		models.CapabilityWorkspaceRegistration: editor,
-		models.CapabilityWrite:                 editor,
-		models.CapabilitySystem:                admin,
-		models.CapabilityTerminal:              editor,
-		models.CapabilityAI:                    editor,
-		models.CapabilityRuntime:               editor,
-		models.CapabilityVerification:          editor,
 		models.CapabilityHarness:               editor,
+		models.CapabilitySystem:                admin,
+		models.CapabilityGit:                   false,
+		models.CapabilityWorkspaceRegistration: false,
+		models.CapabilityWrite:                 false,
+		models.CapabilityTerminal:              false,
+		models.CapabilityAI:                    false,
+		models.CapabilityRuntime:               false,
+		models.CapabilityVerification:          false,
 	}
 }

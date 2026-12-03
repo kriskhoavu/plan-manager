@@ -168,7 +168,7 @@ type harnessWiring struct {
 
 func newHarnessService(w harnessWiring) (*harness.Service, error) {
 	harnessConfig := harness.ResolveConfig(os.Getenv, w.paths.Dir, w.runtime.Mode == models.RuntimeModeLocal)
-	harnessConfig.Headless = w.runtime.Profile == models.CloudProfileHeadless
+	harnessConfig.Headless = w.runtime.Mode == models.RuntimeModeCloud
 	budget, err := harness.DailyBudget(os.Getenv)
 	if err != nil {
 		return nil, err
@@ -200,16 +200,12 @@ func newHarnessService(w harnessWiring) (*harness.Service, error) {
 	}), nil
 }
 
-// A headless server clones the workspaces its file declares. One that fails is reported unready, and the rest start.
+// A Cloud server clones the workspaces its file declares. One that fails is reported unready, and the rest start.
 func declareHostedWorkspaces(ctx context.Context, runtimeConfig system.RuntimeConfig, paths system.Paths, state *storage.AppOwnedState, harnessService *harness.Service) error {
-	path := strings.TrimSpace(os.Getenv(hosted.EnvWorkspacesFile))
-	if path == "" {
+	if runtimeConfig.Mode != models.RuntimeModeCloud {
 		return nil
 	}
-	if runtimeConfig.Profile != models.CloudProfileHeadless {
-		return fmt.Errorf("%s requires %s=%s", hosted.EnvWorkspacesFile, system.EnvCloudProfile, models.CloudProfileHeadless)
-	}
-	file, err := hosted.Load(path)
+	file, err := hosted.Load(runtimeConfig.WorkspacesFile)
 	if err != nil {
 		return err
 	}

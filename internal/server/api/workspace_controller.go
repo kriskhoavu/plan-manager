@@ -81,21 +81,7 @@ func (a *workspaceController) workspaceHealth(w http.ResponseWriter, r *http.Req
 }
 
 func (a *workspaceController) listWorkspaces(w http.ResponseWriter, r *http.Request) {
-	// A headless server shows the workspaces it hosts to everyone. Nobody registers one there.
-	if a.runtimeConfig.Mode == models.RuntimeModeCloud && a.runtimeConfig.Profile != models.CloudProfileHeadless {
-		session, ok := cloudSessionFromContext(r.Context())
-		if !ok {
-			writeError(w, http.StatusUnauthorized, "Cloud session is required")
-			return
-		}
-		workspaces, err := a.cloudWorkspaces.List(r.Context(), session.User.ID)
-		if err != nil {
-			writeError(w, http.StatusServiceUnavailable, "Cloud workspace persistence is unavailable")
-			return
-		}
-		writeJSON(w, http.StatusOK, workspaces)
-		return
-	}
+	// A Cloud server shows the workspaces it hosts to everyone. Nobody registers one there.
 	workspaces, err := a.workspaces.List()
 	respond(w, workspaces, err)
 }

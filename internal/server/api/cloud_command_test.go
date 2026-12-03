@@ -2,50 +2,14 @@ package api
 
 import (
 	"context"
-	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
 
-	"kode-stream/internal/audit"
 	"kode-stream/internal/common/models"
 )
-
-func TestCloudCommandIsUnavailableUntilDeliveryLifecycleExists(t *testing.T) {
-	apiHandler, workspaceID := cloudCommandTestAPI(t, true)
-	handler := apiHandler.Routes()
-
-	response := postAsCloudEditor(handler, "/api/workspaces/"+workspaceID+"/commands", `{"type":"git","payload":{"op":"status"},"log":"token=abc123 password=hunter2 ok"}`, "editor")
-
-	if response.Code != http.StatusServiceUnavailable {
-		t.Fatalf("status = %d body = %s", response.Code, response.Body.String())
-	}
-	events, err := apiHandler.cloud.audit.QueryContext(context.Background(), audit.Query{OwnerUserID: stableCloudUserID("editor"), WorkspaceID: workspaceID, Limit: 1})
-	if err != nil || len(events) != 1 || events[0].ActorUserID != stableCloudUserID("editor") || events[0].Status != models.AuditStatusFailed {
-		t.Fatalf("command audit = %#v, %v", events, err)
-	}
-	raw, _ := json.Marshal(events[0])
-	if strings.Contains(string(raw), "abc123") || strings.Contains(string(raw), "hunter2") || strings.Contains(string(raw), `\"op\"`) {
-		t.Fatalf("audit disclosed command data: %s", raw)
-	}
-}
-
-func TestCloudCommandRejectsOfflineAgent(t *testing.T) {
-	apiHandler, workspaceID := cloudCommandTestAPI(t, false)
-	handler := apiHandler.Routes()
-
-	response := postAsCloudEditor(handler, "/api/workspaces/"+workspaceID+"/commands", `{"type":"git"}`, "editor")
-
-	if response.Code != http.StatusServiceUnavailable {
-		t.Fatalf("status = %d body = %s", response.Code, response.Body.String())
-	}
-	events, err := apiHandler.cloud.audit.QueryContext(context.Background(), audit.Query{OwnerUserID: stableCloudUserID("editor"), WorkspaceID: workspaceID, Limit: 1})
-	if err != nil || len(events) != 1 || events[0].Status != models.AuditStatusFailed {
-		t.Fatalf("failed command audit = %#v, %v", events, err)
-	}
-}
 
 func TestCloudCommandRejectsViewerWriteCapability(t *testing.T) {
 	apiHandler, workspaceID := cloudCommandTestAPI(t, true)
@@ -58,39 +22,13 @@ func TestCloudCommandRejectsViewerWriteCapability(t *testing.T) {
 	}
 }
 
-func TestCloudCommandRejectsRemoteSnapshotExecutionWithoutProviderCall(t *testing.T) {
-	apiHandler, _ := cloudCommandTestAPI(t, true)
-	userID := stableCloudUserID("editor")
-	workspace, err := apiHandler.cloud.workspaces.Upsert(context.Background(), models.WorkspaceConfig{
-		ID:                 "ws-snapshot",
-		Name:               "Snapshot",
-		OwnerUserID:        userID,
-		AccessMode:         models.WorkspaceAccessModeRemoteSnapshot,
-		Provider:           "github",
-		ProviderInstanceID: "github",
-		ProviderRepository: "acme/repo",
-		SelectedRef:        "main",
-		Sources:            models.SourceList(),
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	handler := apiHandler.Routes()
-
-	response := postAsCloudEditor(handler, "/api/workspaces/"+workspace.ID+"/commands", `{"type":"git"}`, "editor")
-
-	if response.Code != http.StatusConflict || !strings.Contains(response.Body.String(), "read-only snapshot") {
-		t.Fatalf("status = %d body = %s", response.Code, response.Body.String())
-	}
-}
-
 func TestCloudDeniesHostedExecutionRoutes(t *testing.T) {
 	apiHandler, workspaceID := cloudCommandTestAPI(t, true)
 	handler := apiHandler.Routes()
 
-	response := postAsCloudEditor(handler, "/api/workspaces/"+workspaceID+"/git/pull", `{}`, "editor")
+	response := postAsCloudEditor(handler, "/api/workspaces/"+workspaceID+"/git/pull", `{}`, "admin")
 
-	if response.Code != http.StatusServiceUnavailable {
+	if response.Code != http.StatusForbidden {
 		t.Fatalf("status = %d body = %s", response.Code, response.Body.String())
 	}
 }

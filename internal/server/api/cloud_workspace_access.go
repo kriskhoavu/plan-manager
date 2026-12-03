@@ -19,8 +19,7 @@ type workspaceAccessAdapter interface {
 }
 
 type agentAccessAdapter struct {
-	agents  *cloudAgentStore
-	profile models.CloudProfile
+	agents *cloudAgentStore
 }
 
 func (a agentAccessAdapter) Command(session cloudSession, workspace models.WorkspaceConfig, input cloudCommandInput) (models.CommandResult, int, string) {
@@ -32,7 +31,7 @@ func (a agentAccessAdapter) Command(session cloudSession, workspace models.Works
 	if action, ok := commandAction(capability); ok {
 		resolved := workspacecap.ResolveActionCapabilities(workspacecap.ActionCapabilityInput{
 			Axes:               workspacecap.ProviderAxes(models.RuntimeModeCloud, models.AppStateDatastorePostgres, workspace),
-			Authorization:      roleCapabilities(a.profile, session.User.Role),
+			Authorization:      roleCapabilities(session.User.Role),
 			ContentAvailable:   connected,
 			ExecutionAvailable: connected,
 			Writable:           true,
@@ -43,7 +42,7 @@ func (a agentAccessAdapter) Command(session cloudSession, workspace models.Works
 	} else if !connected {
 		return models.CommandResult{}, http.StatusServiceUnavailable, "Cloud Agent is offline"
 	}
-	if !roleCapabilities(a.profile, session.User.Role)[capability] {
+	if !roleCapabilities(session.User.Role)[capability] {
 		return models.CommandResult{}, http.StatusForbidden, "role cannot run this command"
 	}
 	// No durable command queue exists yet, so refuse work that cannot be delivered exactly once.
@@ -81,27 +80,25 @@ func actionCapabilityHTTPStatus(state models.ActionCapabilityState) int {
 func (a *cloudController) workspaceAccessAdapter(workspace models.WorkspaceConfig) (workspaceAccessAdapter, int, string) {
 	switch workspace.AccessMode {
 	case "", models.WorkspaceAccessModeAgentBacked:
-		return agentAccessAdapter{agents: a.agents, profile: a.runtimeConfig.Profile}, http.StatusOK, ""
+		return agentAccessAdapter{agents: a.agents}, http.StatusOK, ""
 	case models.WorkspaceAccessModeRemoteSnapshot:
 		return remoteSnapshotAdapter{providers: a.providers}, http.StatusOK, ""
 	case models.WorkspaceAccessModeHosted:
-		return hostedAccessAdapter{profile: a.runtimeConfig.Profile}, http.StatusOK, ""
+		return hostedAccessAdapter{}, http.StatusOK, ""
 	default:
 		return nil, http.StatusBadRequest, "unsupported workspace access mode"
 	}
 }
 
 // A hosted workspace is a checkout the server owns. The harness works in it, and nobody sends it commands.
-type hostedAccessAdapter struct {
-	profile models.CloudProfile
-}
+type hostedAccessAdapter struct{}
 
 func (a hostedAccessAdapter) Command(session cloudSession, _ models.WorkspaceConfig, input cloudCommandInput) (models.CommandResult, int, string) {
 	capability := input.Capability
 	if capability == "" {
 		capability = capabilityForCommandType(input.Type)
 	}
-	if !roleCapabilities(a.profile, session.User.Role)[capability] {
+	if !roleCapabilities(session.User.Role)[capability] {
 		return models.CommandResult{}, http.StatusForbidden, "role cannot run this command"
 	}
 	return models.CommandResult{}, http.StatusConflict, "a hosted workspace takes no commands; the harness works in it"

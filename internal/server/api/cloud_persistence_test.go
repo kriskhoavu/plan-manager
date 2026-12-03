@@ -422,7 +422,7 @@ func TestCloudAgentStoreKeepsLiveStateReadableDuringDurableList(t *testing.T) {
 	}
 }
 
-func TestCloudPersistenceSurvivesAPIReconstructionAndIsolatesHTTPReads(t *testing.T) {
+func TestCloudPersistenceSurvivesAPIReconstruction(t *testing.T) {
 	persistence := newCloudPersistenceDouble()
 	runtime := system.RuntimeConfig{Mode: models.RuntimeModeCloud, AuthMode: "oauth2_proxy", CookieSecret: "shared-secret", TrustedProxyCIDRs: []string{"192.0.2.0/24"}}
 	first := New(Dependencies{RuntimeConfig: runtime, CloudPersistence: persistence})
@@ -445,23 +445,6 @@ func TestCloudPersistenceSurvivesAPIReconstructionAndIsolatesHTTPReads(t *testin
 	}
 
 	second := New(Dependencies{RuntimeConfig: runtime, CloudPersistence: persistence})
-	for _, subject := range []struct {
-		value string
-		want  int
-	}{{"owner-a", http.StatusOK}, {"owner-b", http.StatusOK}} {
-		response := httptest.NewRecorder()
-		request := httptest.NewRequest(http.MethodGet, "/api/workspaces", nil)
-		request.Header.Set("X-Kode-Stream-Subject", subject.value)
-		request.Header.Set("X-Kode-Stream-Role", "viewer")
-		second.Routes().ServeHTTP(response, request)
-		if response.Code != subject.want {
-			t.Fatalf("%s status=%d body=%s", subject.value, response.Code, response.Body.String())
-		}
-		containsWorkspace := response.Body.String() != "[]\n"
-		if containsWorkspace != (subject.value == "owner-a") {
-			t.Fatalf("%s isolation body=%s", subject.value, response.Body.String())
-		}
-	}
 	listed, err := second.cloud.agents.List(context.Background(), ownerA)
 	if err != nil || len(listed) != 1 || listed[0].Status != "offline" {
 		t.Fatalf("reconciled agents=%#v err=%v", listed, err)

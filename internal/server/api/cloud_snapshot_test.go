@@ -83,39 +83,3 @@ func TestCleanSnapshotPathRejectsTraversal(t *testing.T) {
 		}
 	}
 }
-
-func TestCloudRegistersRemoteSnapshotWithoutAgent(t *testing.T) {
-	providerServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch r.URL.Path {
-		case "/user/repos":
-			_, _ = w.Write([]byte(`[{"id":1,"full_name":"acme/repo"}]`))
-		case "/repos/acme/repo/branches":
-			_, _ = w.Write([]byte(`[{"name":"main","commit":{"sha":"commit-1"}}]`))
-		case "/repos/acme/repo/tags":
-			_, _ = w.Write([]byte(`[]`))
-		}
-	}))
-	defer providerServer.Close()
-	apiHandler, _, _, auditStore := reliabilityTestAPI(t)
-	apiHandler = withTestRuntime(apiHandler, testCloudRuntimeConfig())
-	if err := apiHandler.cloud.providers.registry.Upsert(provider.Instance{ID: "github", Name: "GitHub", Kind: "github", BaseURL: providerServer.URL}); err != nil {
-		t.Fatal(err)
-	}
-	if err := apiHandler.cloud.providers.connections.Save(stableCloudUserID("editor"), "github", "read-token"); err != nil {
-		t.Fatal(err)
-	}
-	response := httptest.NewRecorder()
-	request := httptest.NewRequest(http.MethodPost, "/api/workspaces", strings.NewReader(`{"name":"Snapshot","accessMode":"remote_snapshot","provider":"github","providerInstanceId":"github","providerRepository":"acme/repo","selectedRef":"main","sources":["plans"]}`))
-	request.Header.Set("X-Kode-Stream-Subject", "editor")
-	request.Header.Set("X-Kode-Stream-Role", "editor")
-	request.Header.Set(csrfHeader, stableCloudUserID("editor:csrf"))
-	apiHandler.Routes().ServeHTTP(response, request)
-	if response.Code != http.StatusCreated || !strings.Contains(response.Body.String(), "commit-1") || strings.Contains(response.Body.String(), "agentId") {
-		t.Fatalf("status = %d body = %s", response.Code, response.Body.String())
-	}
-	events, err := auditStore.Recent(1)
-	owner := stableCloudUserID("editor")
-	if err != nil || len(events) != 1 || events[0].Operation != "cloud_snapshot_create" || events[0].OwnerUserID != owner || events[0].ActorUserID != owner {
-		t.Fatalf("snapshot audit=%#v err=%v", events, err)
-	}
-}

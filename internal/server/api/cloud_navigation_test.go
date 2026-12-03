@@ -2,7 +2,6 @@ package api
 
 import (
 	"context"
-	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -14,7 +13,7 @@ import (
 	"kode-stream/internal/navigation"
 )
 
-func TestCloudNavigationHTTPIsolatesTwoOwnersAndDoesNotDiscloseDeletes(t *testing.T) {
+func TestCloudNavigationHTTPIsolatesTwoOwners(t *testing.T) {
 	apiHandler, workspace, index, _ := reliabilityTestAPI(t)
 	apiHandler = withTestRuntime(apiHandler, testAppOIDCRuntimeConfig())
 	store := navigation.New(filepath.Join(t.TempDir(), "filters.yaml"), filepath.Join(t.TempDir(), "recents.yaml"))
@@ -34,16 +33,13 @@ func TestCloudNavigationHTTPIsolatesTwoOwnersAndDoesNotDiscloseDeletes(t *testin
 	}
 	handler := apiHandler.Routes()
 
-	create := cloudNavigationRequest(handler, http.MethodPost, "/api/saved-filters", `{"name":"Private","route":"/workstream"}`, "owner-a")
-	if create.Code != http.StatusCreated {
-		t.Fatalf("create status=%d body=%s", create.Code, create.Body.String())
-	}
-	var filter models.SavedFilter
-	if err := json.Unmarshal(create.Body.Bytes(), &filter); err != nil {
+	ownerA := stableCloudUserID("owner-a")
+	filter, err := store.SaveFilterForOwner(ownerA, models.SavedFilter{Name: "Private", Route: "/workstream"})
+	if err != nil {
 		t.Fatal(err)
 	}
-	if response := cloudNavigationRequest(handler, http.MethodPost, "/api/recent-items", `{"itemId":"item"}`, "owner-a"); response.Code != http.StatusOK {
-		t.Fatalf("recent status=%d body=%s", response.Code, response.Body.String())
+	if err := store.RecordRecentForOwner(ownerA, models.RecentItem{ItemID: "item"}); err != nil {
+		t.Fatal(err)
 	}
 
 	for _, path := range []string{"/api/saved-filters", "/api/recent-items"} {
@@ -53,12 +49,12 @@ func TestCloudNavigationHTTPIsolatesTwoOwnersAndDoesNotDiscloseDeletes(t *testin
 		}
 	}
 	deleted := cloudNavigationRequest(handler, http.MethodDelete, "/api/saved-filters/"+filter.ID, "", "owner-b")
-	if deleted.Code != http.StatusNotFound {
+	if deleted.Code != http.StatusForbidden {
 		t.Fatalf("cross-owner delete status=%d body=%s", deleted.Code, deleted.Body.String())
 	}
-	ownerA := cloudNavigationRequest(handler, http.MethodGet, "/api/saved-filters", "", "owner-a")
-	if ownerA.Code != http.StatusOK || !strings.Contains(ownerA.Body.String(), filter.ID) || strings.Contains(ownerA.Body.String(), legacy.ID) {
-		t.Fatalf("owner-a filter disappeared: %d %s", ownerA.Code, ownerA.Body.String())
+	listed := cloudNavigationRequest(handler, http.MethodGet, "/api/saved-filters", "", "owner-a")
+	if listed.Code != http.StatusOK || !strings.Contains(listed.Body.String(), filter.ID) || strings.Contains(listed.Body.String(), legacy.ID) {
+		t.Fatalf("owner-a filter disappeared: %d %s", listed.Code, listed.Body.String())
 	}
 	localFilters, err := store.FiltersForOwner(navigation.LocalOwner)
 	if err != nil || len(localFilters) != 1 || localFilters[0].ID != legacy.ID {

@@ -78,14 +78,14 @@ func TestResolveConfigByModeAndOption(t *testing.T) {
 	}
 }
 
-func TestResolveConfigHeadlessProfileNamesPostgres(t *testing.T) {
-	headless := system.RuntimeConfig{Mode: models.RuntimeModeCloud, Profile: models.CloudProfileHeadless}
+func TestResolveConfigCloudNamesPostgres(t *testing.T) {
+	cloud := system.RuntimeConfig{Mode: models.RuntimeModeCloud}
 	paths := system.Paths{SQLiteDatabaseFile: filepath.Join(t.TempDir(), "kode-stream.db")}
-	_, err := ResolveConfig(headless, paths, mapEnv(map[string]string{EnvStorageDriver: StorageDriverSQLite}))
-	if err == nil || !strings.Contains(err.Error(), system.EnvCloudProfile+"=headless requires "+EnvStorageDriver+"=postgres") {
+	_, err := ResolveConfig(cloud, paths, mapEnv(map[string]string{EnvStorageDriver: StorageDriverSQLite}))
+	if err == nil || !strings.Contains(err.Error(), "cloud mode requires "+EnvStorageOption+"=database with "+EnvStorageDriver+"=postgres") {
 		t.Fatalf("err = %v", err)
 	}
-	config, err := ResolveConfig(headless, paths, mapEnv(map[string]string{EnvDatabaseURL: "postgres://kode-stream@localhost/kode_stream"}))
+	config, err := ResolveConfig(cloud, paths, mapEnv(map[string]string{EnvDatabaseURL: "postgres://kode-stream@localhost/kode_stream"}))
 	if err != nil || config.Driver != StorageDriverPostgres {
 		t.Fatalf("config = %#v err = %v", config, err)
 	}

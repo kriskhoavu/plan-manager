@@ -33,6 +33,8 @@ func TestResolveRuntimeConfigCloudDefaultsToPublicBindAndAgentOffline(t *testing
 			return "admin@example.com, subject-1"
 		case EnvTrustedProxyCIDRs:
 			return "10.0.0.0/8"
+		case EnvWorkspacesFile:
+			return "/etc/kode-stream/workspaces.yaml"
 		}
 		return ""
 	})
@@ -87,7 +89,11 @@ func TestResolveRuntimeConfigCloudRejectsUnimplementedAppOIDC(t *testing.T) {
 }
 
 func TestValidateCloudRuntimeConfigRejectsIncompleteOrUnsafeSettings(t *testing.T) {
-	valid := RuntimeConfig{Mode: models.RuntimeModeCloud, AuthMode: "oauth2_proxy", PublicURL: "https://cloud.example.com", CookieSecret: "secret", AdminUsers: []string{"admin@example.com"}}
+	valid := RuntimeConfig{Mode: models.RuntimeModeCloud, AuthMode: "oauth2_proxy", PublicURL: "https://cloud.example.com", CookieSecret: "secret", AdminUsers: []string{"admin@example.com"}, TrustedProxyCIDRs: []string{"10.0.0.0/8"}, WorkspacesFile: "/etc/kode-stream/workspaces.yaml"}
+	if err := ValidateCloudRuntimeConfig(valid); err != nil {
+		t.Fatalf("valid config refused: %v", err)
+	}
+	without := func(edit func(*RuntimeConfig)) RuntimeConfig { config := valid; edit(&config); return config }
 	withAuth := func(mode string) RuntimeConfig { config := valid; config.AuthMode = mode; return config }
 	withProxies := func(cidr string) RuntimeConfig {
 		config := valid
@@ -102,6 +108,15 @@ func TestValidateCloudRuntimeConfigRejectsIncompleteOrUnsafeSettings(t *testing.
 	} {
 		if err := ValidateCloudRuntimeConfig(config); err == nil {
 			t.Fatalf("%s was accepted", name)
+		}
+	}
+	for want, config := range map[string]RuntimeConfig{
+		EnvWorkspacesFile:    without(func(c *RuntimeConfig) { c.WorkspacesFile = "" }),
+		EnvTrustedProxyCIDRs: without(func(c *RuntimeConfig) { c.TrustedProxyCIDRs = nil }),
+		EnvAuthMode:          withAuth("app_oidc"),
+	} {
+		if err := ValidateCloudRuntimeConfig(config); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("err = %v, want it to name %s", err, want)
 		}
 	}
 }
@@ -133,25 +148,22 @@ func TestResolveRuntimeConfigUsesExplicitBindAddress(t *testing.T) {
 	}
 }
 
-func TestResolveRuntimeConfigHeadlessProfile(t *testing.T) {
-	env := func(values map[string]string) func(string) string {
-		return func(key string) string { return values[key] }
-	}
-	config, err := ResolveRuntimeConfigFromEnv(env(map[string]string{EnvRuntimeMode: "cloud", EnvCloudProfile: "headless"}))
-	if err != nil || config.Profile != models.CloudProfileHeadless {
-		t.Fatalf("config = %#v err = %v", config, err)
-	}
-	cases := []struct {
-		values map[string]string
-		want   string
-	}{
-		{map[string]string{EnvRuntimeMode: "cloud", EnvCloudProfile: "shared"}, EnvCloudProfile + " must be headless or unset"},
-		{map[string]string{EnvCloudProfile: "headless"}, EnvRuntimeMode + "=cloud"},
-		{map[string]string{EnvRuntimeMode: "cloud", EnvCloudProfile: "headless", EnvAuthMode: "app_oidc"}, EnvAuthMode + "=oauth2_proxy"},
-	}
-	for _, tc := range cases {
-		if _, err := ResolveRuntimeConfigFromEnv(env(tc.values)); err == nil || !strings.Contains(err.Error(), tc.want) {
-			t.Errorf("%v: err = %v, want %q", tc.values, err, tc.want)
+func TestResolveRuntimeConfigRefusesTheCloudProfileVariable(t *testing.T) {
+	for _, mode := range []string{"", "cloud"} {
+		_, err := ResolveRuntimeConfigFromEnv(func(key string) string {
+			return map[string]string{EnvRuntimeMode: mode, envCloudProfile: "headless"}[key]
+		})
+		if err == nil || !strings.Contains(err.Error(), "KODE_STREAM_CLOUD_PROFILE") {
+			t.Errorf("mode %q: err = %v, want it to name KODE_STREAM_CLOUD_PROFILE", mode, err)
 		}
+	}
+}
+
+func TestResolveRuntimeConfigTakesTheWorkspacesFileInCloudModeOnly(t *testing.T) {
+	_, err := ResolveRuntimeConfigFromEnv(func(key string) string {
+		return map[string]string{EnvWorkspacesFile: "/etc/kode-stream/workspaces.yaml"}[key]
+	})
+	if err == nil || !strings.Contains(err.Error(), EnvWorkspacesFile+" requires "+EnvRuntimeMode+"=cloud") {
+		t.Fatalf("err = %v", err)
 	}
 }

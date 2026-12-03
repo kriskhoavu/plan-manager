@@ -20,12 +20,14 @@ const (
 	EnvPublicURL         = "KODE_STREAM_PUBLIC_URL"
 	EnvAdminUsers        = "KODE_STREAM_ADMIN_USERS"
 	EnvTrustedProxyCIDRs = "KODE_STREAM_TRUSTED_PROXY_CIDRS"
-	EnvCloudProfile      = "KODE_STREAM_CLOUD_PROFILE"
+	EnvWorkspacesFile    = "KODE_STREAM_WORKSPACES_FILE"
 )
+
+// A Cloud server is the headless server. Start refuses this variable so that a stale setting is not ignored.
+const envCloudProfile = "KODE_STREAM_CLOUD_PROFILE"
 
 type RuntimeConfig struct {
 	Mode              models.RuntimeMode         `json:"mode"`
-	Profile           models.CloudProfile        `json:"profile,omitempty"`
 	AuthMode          string                     `json:"-"`
 	BindAddress       string                     `json:"bindAddress"`
 	CookieSecret      string                     `json:"-"`
@@ -35,6 +37,7 @@ type RuntimeConfig struct {
 	PublicURL         string                     `json:"-"`
 	AdminUsers        []string                   `json:"-"`
 	TrustedProxyCIDRs []string                   `json:"-"`
+	WorkspacesFile    string                     `json:"-"`
 	User              *models.CloudUser          `json:"user,omitempty"`
 	Role              models.CloudRole           `json:"role"`
 	Capabilities      map[models.Capability]bool `json:"capabilities"`
@@ -63,14 +66,12 @@ func ResolveRuntimeConfigFromEnv(getenv func(string) string) (RuntimeConfig, err
 		}
 	}
 
-	profile := models.CloudProfile(strings.ToLower(strings.TrimSpace(getenv(EnvCloudProfile))))
-	if profile != models.CloudProfileDefault && profile != models.CloudProfileHeadless {
-		return RuntimeConfig{}, fmt.Errorf("%s must be headless or unset", EnvCloudProfile)
+	if strings.TrimSpace(getenv(envCloudProfile)) != "" {
+		return RuntimeConfig{}, fmt.Errorf("%s is not a setting: unset it. %s=cloud is the headless server", envCloudProfile, EnvRuntimeMode)
 	}
 
 	config := RuntimeConfig{
 		Mode:              mode,
-		Profile:           profile,
 		AuthMode:          strings.TrimSpace(getenv(EnvAuthMode)),
 		BindAddress:       bindAddress,
 		CookieSecret:      strings.TrimSpace(getenv(EnvCookieSecret)),
@@ -80,13 +81,14 @@ func ResolveRuntimeConfigFromEnv(getenv func(string) string) (RuntimeConfig, err
 		PublicURL:         strings.TrimRight(strings.TrimSpace(getenv(EnvPublicURL)), "/"),
 		AdminUsers:        splitList(getenv(EnvAdminUsers)),
 		TrustedProxyCIDRs: splitList(getenv(EnvTrustedProxyCIDRs)),
+		WorkspacesFile:    strings.TrimSpace(getenv(EnvWorkspacesFile)),
 		Role:              models.CloudRoleAdmin,
 		Capabilities:      defaultCapabilities(mode),
 		Agent:             models.AgentConnection{Available: mode == models.RuntimeModeLocal, Status: "unsupported"},
 	}
 	if mode == models.RuntimeModeLocal {
-		if profile != models.CloudProfileDefault {
-			return RuntimeConfig{}, fmt.Errorf("%s=%s requires %s=cloud", EnvCloudProfile, profile, EnvRuntimeMode)
+		if config.WorkspacesFile != "" {
+			return RuntimeConfig{}, fmt.Errorf("%s requires %s=cloud", EnvWorkspacesFile, EnvRuntimeMode)
 		}
 		config.AuthMode = "local"
 		config.Agent.Status = "local"
@@ -94,9 +96,6 @@ func ResolveRuntimeConfigFromEnv(getenv func(string) string) (RuntimeConfig, err
 	}
 	if config.AuthMode == "" {
 		config.AuthMode = "oauth2_proxy"
-	}
-	if profile == models.CloudProfileHeadless && config.AuthMode != "oauth2_proxy" {
-		return RuntimeConfig{}, fmt.Errorf("%s=%s requires %s=oauth2_proxy", EnvCloudProfile, profile, EnvAuthMode)
 	}
 	config.Role = ""
 	config.Agent = models.AgentConnection{Available: false, Status: "offline"}
@@ -133,6 +132,9 @@ func ValidateCloudRuntimeConfig(config RuntimeConfig) error {
 	}
 	if len(config.AdminUsers) == 0 {
 		missing = append(missing, EnvAdminUsers)
+	}
+	if config.WorkspacesFile == "" {
+		missing = append(missing, EnvWorkspacesFile)
 	}
 	if len(missing) > 0 {
 		return fmt.Errorf("cloud mode requires %s", strings.Join(missing, ", "))

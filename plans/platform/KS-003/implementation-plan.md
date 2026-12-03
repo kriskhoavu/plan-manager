@@ -16,7 +16,7 @@ R1 Cloud is headless ──▶ R2 remove agent-backed ──▶ R3 remove remote
 
 | Phase | Name                     | Track    | Status  | Verification                        |
 |-------|--------------------------|----------|---------|-------------------------------------|
-| R1    | Cloud is headless        | Backend  | Pending | `make verify`                       |
+| R1    | Cloud is headless        | Backend  | Done    | `make verify`                       |
 | R2    | Remove agent-backed      | Backend  | Pending | `make verify`                       |
 | R3    | Remove remote snapshot   | Backend  | Pending | `make verify`, `make test-postgres` |
 | R4    | UI                       | Frontend | Pending | `make verify`                       |
@@ -33,11 +33,11 @@ R1 Cloud is headless ──▶ R2 remove agent-backed ──▶ R3 remove remote
 
 ### Deliverables
 
-- [ ] Remove `CloudProfile` and `KODE_STREAM_CLOUD_PROFILE`. A set `KODE_STREAM_CLOUD_PROFILE` fails start, naming it.
-- [ ] Cloud start needs `oauth2_proxy`, Postgres and `KODE_STREAM_WORKSPACES_FILE`, and fails naming the missing one.
-- [ ] `roleCapabilities` takes the role only, with KS-001's headless table. Every `Profile ==` branch becomes the Cloud
+- [x] Remove `CloudProfile` and `KODE_STREAM_CLOUD_PROFILE`. A set `KODE_STREAM_CLOUD_PROFILE` fails start, naming it.
+- [x] Cloud start needs `oauth2_proxy`, Postgres and `KODE_STREAM_WORKSPACES_FILE`, and fails naming the missing one.
+- [x] `roleCapabilities` takes the role only, with KS-001's headless table. Every `Profile ==` branch becomes the Cloud
       branch or goes.
-- [ ] Tests: start refuses each missing requirement and a set profile; the route inventory gives 403 for every
+- [x] Tests: start refuses each missing requirement and a set profile; the route inventory gives 403 for every
       `terminal`, `ai`, `git`, `write`, `runtime`, `verification` and `workspace_registration` route in Cloud mode.
 
 ## Phase R2 — Remove agent-backed

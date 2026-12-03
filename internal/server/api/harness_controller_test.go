@@ -152,7 +152,7 @@ func TestHarnessRoutesNeedTheHarnessCapabilityToChange(t *testing.T) {
 			if policy.capability != models.CapabilityHarness || !policy.csrf {
 				t.Fatalf("%s %s policy = %#v", route.method, route.path, policy)
 			}
-			if roleCanAccess(models.CloudProfileDefault, models.CloudRoleViewer, policy) || !roleCanAccess(models.CloudProfileDefault, models.CloudRoleEditor, policy) {
+			if roleCanAccess(models.CloudRoleViewer, policy) || !roleCanAccess(models.CloudRoleEditor, policy) {
 				t.Fatalf("%s %s role matrix is wrong", route.method, route.path)
 			}
 		} else if policy.capability != models.CapabilityRead {
@@ -423,15 +423,12 @@ func TestHarnessDecideCancelCostAndRoleRoutes(t *testing.T) {
 	}
 }
 
-func TestHarnessMutationsAreHostedExecutionInCloudMode(t *testing.T) {
-	if !cloudHostedExecutionRoute(models.CloudProfileDefault, http.MethodPost, "/api/harness/approvals/:id/decide") || cloudHostedExecutionRoute(models.CloudProfileDefault, http.MethodGet, "/api/harness/status") {
-		t.Fatal("harness mutations must be refused as hosted execution in Cloud mode")
+func TestCloudServerRunsTheHarnessButNoOtherHostedExecution(t *testing.T) {
+	if cloudHostedExecutionRoute(http.MethodPost, "/api/harness/approvals/:id/decide") {
+		t.Fatal("a Cloud server runs the harness itself")
 	}
-	if cloudHostedExecutionRoute(models.CloudProfileHeadless, http.MethodPost, "/api/harness/approvals/:id/decide") {
-		t.Fatal("a headless server runs the harness itself")
-	}
-	if !cloudHostedExecutionRoute(models.CloudProfileHeadless, http.MethodPost, "/api/workspaces/:id/git/push") {
-		t.Fatal("a headless server still refuses other hosted execution")
+	if !cloudHostedExecutionRoute(http.MethodPost, "/api/workspaces/:id/git/push") {
+		t.Fatal("a Cloud server still refuses other hosted execution")
 	}
 }
 

@@ -14,10 +14,11 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"kode-stream/internal/common/models"
+	"kode-stream/internal/system"
 	"kode-stream/internal/workspace/settingsfile"
 )
 
-const EnvWorkspacesFile = "KODE_STREAM_WORKSPACES_FILE"
+const EnvWorkspacesFile = system.EnvWorkspacesFile
 
 const maxFileBytes = 256 << 10
 
