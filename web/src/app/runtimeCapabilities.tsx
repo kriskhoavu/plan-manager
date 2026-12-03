@@ -15,8 +15,7 @@ export const localRuntimeContext: RuntimeContext = {
     runtime: true,
     verification: true,
     harness: true
-  },
-  agent: { available: true, status: 'local' }
+  }
 };
 
 const RuntimeContextValue = createContext<RuntimeContext>(localRuntimeContext);

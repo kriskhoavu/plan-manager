@@ -81,7 +81,7 @@ export function WorkspaceMenu({ workspaces, activeWorkspaceId, onSelect, onManag
               <FolderGit2 size={16} />
               <span>
                 <strong>{repo.name}</strong>
-                <small>{repo.location === 'cloud_agent' ? 'Cloud Agent' : 'Local'} · {repo.baselineBranch} · {sourcePaths(repo).join(', ') || 'plans'}</small>
+                <small>{repo.accessMode === 'hosted' ? 'Hosted' : 'Local'} · {repo.baselineBranch} · {sourcePaths(repo).join(', ') || 'plans'}</small>
               </span>
             </button>
           ))}

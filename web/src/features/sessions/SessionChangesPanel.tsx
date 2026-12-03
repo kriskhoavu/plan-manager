@@ -36,7 +36,6 @@ function headerLine(changes: SessionChanges): string {
 }
 
 function availabilityMessage(changes: SessionChanges): string {
-	if (changes.availability === 'unsupported') return "Changes are not available for this workspace's content provider.";
 	switch (changes.reason) {
 		case 'workspace_missing': return 'The workspace checkout is missing, so changes cannot be computed.';
 		case 'launch_commit_unknown': return "The session's launch commit is unknown, so changes cannot be computed.";

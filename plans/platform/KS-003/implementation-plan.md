@@ -19,7 +19,7 @@ R1 Cloud is headless ──▶ R2 remove agent-backed ──▶ R3 remove remote
 | R1    | Cloud is headless        | Backend  | Done    | `make verify`                       |
 | R2    | Remove agent-backed      | Backend  | Done    | `make verify`                       |
 | R3    | Remove remote snapshot   | Backend  | Done    | `make verify`, `make test-postgres` |
-| R4    | UI                       | Frontend | Pending | `make verify`                       |
+| R4    | UI                       | Frontend | Done    | `make verify`                       |
 | R5    | Stack, docs and wiki     | Docs     | Pending | `make verify`, a Cloud stack run    |
 
 ## Terminology Lock
@@ -69,11 +69,11 @@ R1 Cloud is headless ──▶ R2 remove agent-backed ──▶ R3 remove remote
 
 ### Deliverables
 
-- [ ] Remove the agent and snapshot views, the agent connect flow and the Cloud registration form from
+- [x] Remove the agent and snapshot views, the agent connect flow and the Cloud registration form from
       `AppNavigation.tsx`, `WorkspaceManagerShell.tsx`, `WorkspaceDetailSections.tsx`, `normalizeWorkspace.ts` and
       `lib/types/workspace.ts`, with their tests.
-- [ ] The UI reads Cloud mode, not a profile, to hide terminal, AI session, Git and file-write controls.
-- [ ] If a changed file is in the set vendored into the console, stop: the console re-syncs in its own commit.
+- [x] The UI reads Cloud mode, not a profile, to hide terminal, AI session, Git and file-write controls.
+- [x] If a changed file is in the set vendored into the console, stop: the console re-syncs in its own commit.
 
 ## Phase R5 — Stack, docs and wiki
 

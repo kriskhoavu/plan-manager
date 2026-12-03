@@ -43,7 +43,6 @@ describe('SessionChangesPanel', () => {
 	});
 
 	it.each([
-		['unsupported', undefined, "Changes are not available for this workspace's content provider."],
 		['unavailable', 'workspace_missing', 'The workspace checkout is missing, so changes cannot be computed.'],
 		['unavailable', 'launch_commit_unknown', "The session's launch commit is unknown, so changes cannot be computed."],
 		['unavailable', 'launch_commit_missing', "The session's launch commit is no longer in the checkout's history, so changes cannot be computed."],

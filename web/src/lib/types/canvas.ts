@@ -21,8 +21,8 @@ export interface SafeSessionRecord { id: string; workspaceId: string; planRef?: 
 
 export type SessionFileStatus = 'A' | 'M' | 'D' | 'R' | 'C' | '?';
 export interface SessionFile { path: string; status: SessionFileStatus; oldPath?: string; }
-export type SessionChangesAvailability = 'available' | 'unavailable' | 'unsupported';
-export type SessionChangesReason = 'launch_commit_unknown' | 'launch_commit_missing' | 'workspace_missing' | 'content_provider_unsupported';
+export type SessionChangesAvailability = 'available' | 'unavailable';
+export type SessionChangesReason = 'launch_commit_unknown' | 'launch_commit_missing' | 'workspace_missing';
 export interface SessionChanges { sessionId: string; launchCommit: string; headCommit: string; headMoved: number; files: SessionFile[]; additions: number; deletions: number; truncated: boolean; availability: SessionChangesAvailability; reason?: SessionChangesReason; /** A harness run's changes: where they were read, its own copy or its branch. */ from?: 'worktree' | 'branch'; branch?: string; }
 export interface ClaudeTranscript { sessionId: string; branch?: string; startedAt: string; lastActiveAt: string; messages: number; itemIds: string[]; }
 /** `tool` and `thinking` turns appear only when the reader asks for the model's work. */

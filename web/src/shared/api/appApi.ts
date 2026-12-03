@@ -1,4 +1,4 @@
-import type { AppState, AgentConnectToken, CloudAgent, AuditEvent, RecentItem, SavedFilter, SearchResult } from '../../lib/types';
+import type { AppState, AuditEvent, RecentItem, SavedFilter, SearchResult } from '../../lib/types';
 import { request } from './http';
 import { normalizeAuditEvent, normalizeSearchResult, normalizeSavedFilter, normalizeRecentItem } from './normalize';
 
@@ -6,8 +6,6 @@ export const appApi = {
   health: () => request<{ status?: string }>('/api/health', undefined, false),
   state: (signal?: AbortSignal) => request<AppState>('/api/state', { signal }, !signal),
   logout: () => request<{ ok: boolean }>('/api/auth/logout', { method: 'POST' }),
-  cloudAgents: async () => ((await request<CloudAgent[] | null>('/api/agents')) ?? []),
-  createAgentConnectToken: (input: { name?: string; platform?: string } = {}) => request<AgentConnectToken>('/api/agents/connect-token', { method: 'POST', body: JSON.stringify(input) }),
   search: async (params: { q: string; workspaceId?: string; types?: string[]; limit?: number; signal?: AbortSignal }) => {
     const query = new URLSearchParams({ q: params.q });
     if (params.workspaceId) query.set('workspaceId', params.workspaceId);

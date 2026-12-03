@@ -15,7 +15,6 @@ import { ModalLayer } from '../components/ModalLayer';
 import { useWorkspaceRegistrationDraft } from '../features/workspaces/useWorkspaceRegistrationDraft';
 import { useWorkspaceImport } from '../features/workspaces/useWorkspaceImport';
 import { WorkspaceImportReview, WorkspaceImportResults } from '../features/workspaces/workspaceImportReview';
-import { CloudAgentRegistration } from '../features/workspaces/CloudAgentRegistration';
 import { SourceSettingsDialog } from '../features/workspaces/SourceSettingsDialog';
 import { useWorkspaceEdit } from '../features/workspaces/useWorkspaceEdit';
 import { sourceSurfaceLabels, WorkspaceGeneralSection, WorkspaceIntegrations, WorkspaceSourcesSection } from '../features/workspaces/WorkspaceDetailSections';
@@ -30,8 +29,7 @@ const maxRegistrationLogChars = 256 * 1024;
 const localRuntimeContext: RuntimeContext = {
   mode: 'local',
   role: 'admin',
-  capabilities: { read: true, write: true, workspace_registration: true, git: true, system: true, terminal: true, ai: true, runtime: true, verification: true, harness: true },
-  agent: { available: true, status: 'local' }
+  capabilities: { read: true, write: true, workspace_registration: true, git: true, system: true, terminal: true, ai: true, runtime: true, verification: true, harness: true }
 };
 export function WorkspacesPage({ workspaces, runtimeContext = localRuntimeContext, onChanged }: { workspaces: WorkspaceConfig[]; runtimeContext?: RuntimeContext; onChanged: () => void | Promise<void> }) {
   const [systemConfig, setSystemConfig] = useState<SystemConfigPaths | null>(null);
@@ -49,8 +47,6 @@ export function WorkspacesPage({ workspaces, runtimeContext = localRuntimeContex
   const [workspaceQuery, setWorkspaceQuery] = useState('');
   const [bulkMode, setBulkMode] = useState(false);
   const [registrationOpen, setRegistrationOpen] = useState(false);
-  const [agentDeepLink, setAgentDeepLink] = useState('');
-  const [agentStatusLabel, setAgentStatusLabel] = useState('');
   const [activeDetailTab, setActiveDetailTab] = useState<WorkspaceDetailTab>('overview');
   const [collapsedOverviewSections, setCollapsedOverviewSections] = useState<Record<OverviewSectionKey, boolean>>({ general: false, sources: false });
   const draft = useWorkspaceRegistrationDraft();
@@ -66,7 +62,7 @@ const busy = pendingOperations.length > 0;
   const cloudMode = runtimeContext.mode === 'cloud';
   const registrationLocationReady = registrationMode === 'local_path' ? Boolean(path.trim()) : registrationMode === 'remote_clone' ? Boolean(remoteUrl.trim()) : Boolean(importSourcePath.trim());
   const operationBusy = (operation: string) => pendingOperations.includes(operation);
-  const canRunWorkspaceCommands = !cloudMode || runtimeContext.agent.available;
+  const canRunWorkspaceCommands = !cloudMode;
   const canScan = canRunWorkspaceCommands && runtimeContext.capabilities.verification;
   const canWrite = !cloudMode || runtimeContext.capabilities.write;
   const canRegisterWorkspace = !cloudMode || runtimeContext.capabilities.workspace_registration;
@@ -344,25 +340,6 @@ const busy = pendingOperations.length > 0;
     }
   };
 
-  const connectCloudAgent = async () => {
-    setBusy(true, 'connect-agent');
-    setNotice(null);
-    setAgentStatusLabel('connecting');
-    try {
-      const token = await api.createAgentConnectToken({ name: 'Cloud Agent', platform: navigator.platform });
-      setAgentDeepLink(token.deepLink);
-      setAgentStatusLabel('connecting');
-      if (!navigator.userAgent.toLowerCase().includes('jsdom')) {
-        window.location.href = token.deepLink;
-      }
-    } catch (err) {
-      setAgentStatusLabel('unsupported');
-      setNotice({ tone: 'error', title: 'Cloud Agent connection failed', details: [errorMessage(err)] });
-    } finally {
-      setBusy(false, 'connect-agent');
-    }
-  };
-
   const saveShownIn = async (repo: WorkspaceConfig, path: string, surface: SourceSurface) => {
     const sources = toggleSourceSurface(workspaceSources(repo), path, surface);
     if (!sources) return;
@@ -515,7 +492,7 @@ const busy = pendingOperations.length > 0;
 
                 {activeDetailTab === 'overview' && <section className="workspace-overview-sections">
                   <OverviewSection title="General" collapsed={collapsedOverviewSections.general} onToggle={() => toggleOverviewSection('general')}>
-                    <WorkspaceGeneralSection repo={repo} edit={edit} busy={busy} onReveal={(path) => void revealPath(path)} />
+                    <WorkspaceGeneralSection repo={repo} edit={edit} busy={busy} cloudMode={cloudMode} onReveal={(path) => void revealPath(path)} />
                   </OverviewSection>
 
                   <OverviewSection title="Sources" collapsed={collapsedOverviewSections.sources} onToggle={() => toggleOverviewSection('sources')}>
@@ -548,12 +525,6 @@ const busy = pendingOperations.length > 0;
             <div><h2 id="add-workspace-title">Add workspace</h2><span>Register, clone, or import existing workspace definitions.</span></div>
             <button className="icon-button" type="button" onClick={closeRegistration} aria-label="Close add workspace"><X size={16} /></button>
           </header>
-          {cloudMode ? <CloudAgentRegistration
-            status={agentStatusLabel || runtimeContext.agent.status}
-            deepLink={agentDeepLink}
-            busy={operationBusy('connect-agent')}
-            onConnect={() => void connectCloudAgent()}
-          /> : <>
           {registrationMode !== 'existing_workspace' && <ol className="workspace-registration-steps" aria-label="Workspace registration progress">
             <li className={registrationStep === 1 ? 'active' : 'complete'}><span>1</span><div><strong>Repository</strong><small>Location and content</small></div></li>
             <li className={registrationStep === 2 ? 'active' : ''}><span>2</span><div><strong>Jira</strong><small>Optional integration</small></div></li>
@@ -628,7 +599,6 @@ const busy = pendingOperations.length > 0;
               </div>
             </>}
           </form>
-          </>}
         </div>
       </section></ModalLayer>}
 		{importConfirmOpen && <ConfirmDialog

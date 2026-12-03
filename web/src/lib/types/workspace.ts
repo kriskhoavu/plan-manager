@@ -10,16 +10,6 @@ export interface WorkspaceConfig {
   path: string;
   location?: WorkspaceLocation;
   accessMode?: WorkspaceAccessMode;
-  ownerUserId?: string;
-  agentId?: string;
-  provider?: string;
-  providerInstanceId?: string;
-  providerRepository?: string;
-  selectedRef?: string;
-  resolvedCommitSha?: string;
-  localRootLabel?: string;
-  publishedSummary?: boolean;
-  scanStatus?: string;
   baselineBranch: string;
   registrationMode?: WorkspaceRegistrationMode;
   remoteUrl?: string;
@@ -50,11 +40,10 @@ export interface WorkspaceInput {
 }
 
 export type WorkspaceRegistrationMode = 'local_path' | 'remote_clone' | 'existing_workspace';
-export type WorkspaceLocation = 'local_path' | 'cloud_agent' | 'cloud_remote_snapshot';
-export type WorkspaceAccessMode = 'agent_backed' | 'remote_snapshot';
+export type WorkspaceLocation = 'local_path';
+export type WorkspaceAccessMode = 'hosted';
 export type RuntimeMode = 'local' | 'cloud';
 export type CloudRole = 'admin' | 'editor' | 'viewer';
-export type CloudProfile = 'headless';
 export type Capability = 'read' | 'write' | 'workspace_registration' | 'git' | 'system' | 'terminal' | 'ai' | 'runtime' | 'verification' | 'harness';
 
 export interface CloudUser {
@@ -65,33 +54,11 @@ export interface CloudUser {
   subject?: string;
 }
 
-export interface AgentConnection {
-  available: boolean;
-  status: string;
-}
-
-export interface CloudAgent {
-  id: string;
-  userId: string;
-  name: string;
-  platform?: string;
-  status: string;
-  lastSeenAt?: string;
-}
-
-export interface AgentConnectToken {
-  token: string;
-  expiresAt: string;
-  deepLink: string;
-}
-
 export interface RuntimeContext {
   mode: RuntimeMode;
-  profile?: CloudProfile;
   user?: CloudUser;
   role?: CloudRole;
   capabilities: Record<Capability, boolean>;
-  agent: AgentConnection;
 }
 
 export interface WorkspaceImportIssue {

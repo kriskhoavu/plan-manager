@@ -14,12 +14,11 @@ describe('WorkspaceList', () => {
     expect(filterWorkspaces(workspaces, '/repos/discovery')).toEqual([workspaces[0]]);
   });
 
-  it('labels and filters Cloud Agent backed workspaces', () => {
-    const cloudWorkspace: WorkspaceConfig = { id: 'cloud', name: 'Cloud', path: '', location: 'cloud_agent', localRootLabel: '.../repo', baselineBranch: 'main', sources: ['plans'], createdAt: '' };
-    expect(filterWorkspaces([cloudWorkspace], 'repo')).toEqual([cloudWorkspace]);
-    render(<WorkspaceList workspaces={[cloudWorkspace]} selectedWorkspaceId="cloud" selectedWorkspaceIds={[]} query="" bulkMode={false} onQueryChange={vi.fn()} onSelect={vi.fn()} onToggleBulkMode={vi.fn()} onToggleSelection={vi.fn()} />);
-    expect(screen.getByText('Cloud Agent · 1 source')).toBeInTheDocument();
-    expect(screen.getByText('.../repo')).toBeInTheDocument();
+  it('labels hosted workspaces', () => {
+    const hostedWorkspace: WorkspaceConfig = { id: 'hosted', name: 'Hosted', path: '/srv/workspaces/repo', location: 'local_path', accessMode: 'hosted', baselineBranch: 'main', sources: ['plans'], createdAt: '' };
+    render(<WorkspaceList workspaces={[hostedWorkspace]} selectedWorkspaceId="hosted" selectedWorkspaceIds={[]} query="" bulkMode={false} onQueryChange={vi.fn()} onSelect={vi.fn()} onToggleBulkMode={vi.fn()} onToggleSelection={vi.fn()} />);
+    expect(screen.getByText('Hosted · 1 source')).toBeInTheDocument();
+    expect(screen.getByText('/srv/workspaces/repo')).toBeInTheDocument();
   });
 
   it('selects a workspace without entering edit mode', () => {

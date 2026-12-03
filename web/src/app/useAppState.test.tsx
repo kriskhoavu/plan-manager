@@ -13,7 +13,7 @@ describe('useAppState runtime context', () => {
     vi.stubGlobal('fetch', vi.fn((path: string) => Promise.resolve({
       ok: true,
       json: async () => path === '/api/state'
-        ? { mode: 'cloud', role: 'editor', user: { id: 'u1', role: 'editor' }, capabilities: { terminal: true, system: false }, agent: { available: false, status: 'offline' } }
+        ? { mode: 'cloud', role: 'editor', user: { id: 'u1', role: 'editor' }, capabilities: { terminal: true, system: false } }
         : []
     })));
 
@@ -23,8 +23,7 @@ describe('useAppState runtime context', () => {
     expect(result.current.runtimeContext).toMatchObject({
       role: 'editor',
       user: { id: 'u1' },
-      capabilities: { terminal: true, system: false },
-      agent: { available: false, status: 'offline' }
+      capabilities: { terminal: true, system: false }
     });
   });
 

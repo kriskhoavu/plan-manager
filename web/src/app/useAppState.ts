@@ -9,11 +9,9 @@ import { localRuntimeContext } from './runtimeCapabilities';
 function normalizeRuntimeContext(state?: AppState): RuntimeContext {
   return {
     mode: state?.mode === 'cloud' ? 'cloud' : 'local',
-    profile: state?.mode === 'cloud' && state.profile === 'headless' ? 'headless' : undefined,
     user: state?.user,
     role: state?.role ?? (state?.mode === 'cloud' ? undefined : 'admin'),
-    capabilities: { ...localRuntimeContext.capabilities, ...(state?.capabilities ?? {}) },
-    agent: state?.agent ?? localRuntimeContext.agent
+    capabilities: { ...localRuntimeContext.capabilities, ...(state?.capabilities ?? {}) }
   };
 }
 
@@ -21,7 +19,7 @@ const unavailableRuntimeContext: RuntimeContext = {
   mode: 'cloud', role: 'viewer', capabilities: {
     read: false, write: false, workspace_registration: false, git: false, system: false,
     terminal: false, ai: false, runtime: false, verification: false, harness: false
-  }, agent: { available: false, status: 'offline' }
+  }
 };
 
 export type AppDataStatus = 'loading' | 'ready' | 'unavailable';
