@@ -314,8 +314,8 @@ export function WorkstreamPage({ workspace, refreshKey, visibleStatuses = status
           <button className="primary" onClick={() => setNewItemSeed({})}>
             + New Work Item
           </button>
-          <span className="scan-state">{scanState}</span>
         </div>
+        <span className="scan-state" role="status">{scanState}</span>
       </div>
       <div className="workstream-filter-row">
       <div className="facet-bar">

@@ -2568,10 +2568,17 @@ h1 {
   gap: 10px;
 }
 
-/* Without this, an empty scan-state still consumes a flex gap, leaving New
- * Work Item 10px short of the group's (and Save view's) right edge whenever
- * there is no scan message to show. */
-.board-toolbar-actions .scan-state:empty {
+/* The scan message takes its own row under the buttons, so a long one wraps
+ * instead of pushing the buttons past the header's right edge. */
+.board-toolbar > .scan-state {
+  grid-column: 1 / -1;
+  justify-self: end;
+  max-width: 100%;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.board-toolbar > .scan-state:empty {
   display: none;
 }
 
