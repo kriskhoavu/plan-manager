@@ -711,6 +711,10 @@ func TestSnapshotFileContentResolvesNestedDocsPath(t *testing.T) {
 	if _, err := service.Files("snapshot-docs", commit); !errors.Is(err, ErrReviewCommitMoved) {
 		t.Fatalf("stale expected tree commit error=%v", err)
 	}
+	indexedTree, err := service.Files("snapshot-docs", "")
+	if err != nil || len(indexedTree) == 0 {
+		t.Fatalf("a read that names no commit reads the indexed one: tree=%v err=%v", indexedTree, err)
+	}
 	if _, err := service.FileContent("snapshot-docs", tree[0].Children[0].ID, commit); !errors.Is(err, ErrReviewCommitMoved) {
 		t.Fatalf("stale expected content commit error=%v", err)
 	}

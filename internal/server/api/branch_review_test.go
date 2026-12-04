@@ -99,8 +99,8 @@ func TestCheckoutReviewAndExplicitImportRoutes(t *testing.T) {
 	}
 	itemFilesPath := "/api/items/" + result.Items[0].ID + "/files"
 	missingCommit := branchReviewRequest(t, handler, http.MethodGet, itemFilesPath, "")
-	if missingCommit.Code != http.StatusConflict || !bytes.Contains(missingCommit.Body.Bytes(), []byte(`"code":"review_commit_moved"`)) {
-		t.Fatalf("missing file commit status=%d body=%s", missingCommit.Code, missingCommit.Body.String())
+	if missingCommit.Code != http.StatusOK || !bytes.Contains(missingCommit.Body.Bytes(), []byte(`"path":"README.md"`)) {
+		t.Fatalf("a read without a commit reads the indexed commit: status=%d body=%s", missingCommit.Code, missingCommit.Body.String())
 	}
 	wrongCommit := branchReviewRequest(t, handler, http.MethodGet, itemFilesPath+"?expectedCommit=wrong", "")
 	if wrongCommit.Code != http.StatusConflict || !bytes.Contains(wrongCommit.Body.Bytes(), []byte(`"code":"review_commit_moved"`)) {

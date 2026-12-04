@@ -137,8 +137,11 @@ func (s *Service) FileContentContext(ctx context.Context, id, fileID, expectedCo
 	return s.files.Read(workspace, item, fileID)
 }
 
+// A snapshot is read at the commit its scan indexed. Branch Review names the commit it loaded, and a moved branch then
+// refuses. The board's plans on other branches name none and read the indexed commit.
 func requireExpectedSnapshotCommit(item models.ItemDetail, expectedCommit string) error {
-	if item.SourceMode == "snapshot" && (strings.TrimSpace(expectedCommit) == "" || item.Commit != strings.TrimSpace(expectedCommit)) {
+	expected := strings.TrimSpace(expectedCommit)
+	if item.SourceMode == "snapshot" && expected != "" && item.Commit != expected {
 		return ErrReviewCommitMoved
 	}
 	return nil
