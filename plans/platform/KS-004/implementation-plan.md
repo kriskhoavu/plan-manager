@@ -21,8 +21,8 @@ B1 plans on every branch ──▶ B2 one card ──▶ B3 item page
 | B2    | One card                 | Frontend | Done    | `make verify`                             |
 | B3    | The item page            | Frontend | Done    | `make verify`                             |
 | B4    | Configure workspace      | Both     | Done    | `make verify`                             |
-| B5    | The harness continues    | Backend  | Partial | `make verify`, a Cloud stack run          |
-| B6    | Docs and wiki            | Docs     | Partial | `make verify`, both local stacks          |
+| B5    | The harness continues    | Backend  | Done    | `make verify`, a Cloud stack run          |
+| B6    | Docs and wiki            | Docs     | Done    | `make verify`, both local stacks          |
 
 ## Terminology Lock
 
@@ -88,7 +88,7 @@ B1 plans on every branch ──▶ B2 one card ──▶ B3 item page
       The run still creates and pushes its own branch.
 - [x] The Planner's brief names the existing plan folder and asks it to continue the plan in place.
 - [x] Tests: start point with a plan on a branch, on the checkout, and with none.
-- [ ] A Cloud stack run: a sandbox task whose plan is on `feature/<KEY>` continues that plan.
+- [x] A Cloud stack run: a sandbox task whose plan is on `feature/<KEY>` continues that plan.
 
 ## Phase B6 — Docs and wiki
 
@@ -97,7 +97,7 @@ B1 plans on every branch ──▶ B2 one card ──▶ B3 item page
 - [x] Wiki: `harness.md` (the board, the item page), `storage-reference.md` (the board under `datadir`),
       `cloud-runtime-reference.md`; regenerate `wiki/index.md` and lint.
 - [x] READMEs and the local stacks' READMEs. Both local stacks start and show the merged board.
-- [ ] Mark the plan done.
+- [x] Mark the plan done.
 
 ## Stop Points
 
