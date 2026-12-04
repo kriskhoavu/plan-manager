@@ -77,4 +77,14 @@ describe('HarnessRunTab', () => {
 		fireEvent.click(screen.getByRole('button', { name: 'Send to Planner' }));
 		expect(harness.reject).toHaveBeenCalledWith(expect.objectContaining({ id: approval!.id }), 'Keep the cookie Secure.');
 	});
+
+	it('names no worker while the run waits on a person', async () => {
+		const client = createFixtureClient({ tickMs: 0, arrivalMs: 0 });
+		const state = harnessReducer(initialHarnessState, { type: 'snapshot', status: await client.status(), tasks: await client.tasks(), runs: await client.runs(), approvals: await client.approvals() });
+		const approval = Object.values(state.approvals).find((candidate) => candidate.state === 'requested' && candidate.gate === 'plan' && candidate.runId)!;
+		const detailed = harnessReducer(state, { type: 'detail', detail: await client.run(approval.runId!) });
+		const work = cardWork(detailed.tasks[approval.taskId], detailed, false);
+		render(<HarnessRunTab work={work} harness={controller(detailed, client)} onOpenConversation={vi.fn()} onTakeOver={vi.fn()} />);
+		expect(screen.queryByText(/no model/)).not.toBeInTheDocument();
+	});
 });

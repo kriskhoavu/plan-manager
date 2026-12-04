@@ -60,7 +60,9 @@ export function HarnessRunTab({ work, harness, onOpenConversation, onOpenPlan, o
 		<section className="harness-run-tab hx" aria-label="Harness run">
 			<div className="harness-run-head">
 				<HxStatusBadge status={status} size="sm" label={where && (status === 'working' || status === 'waiting') ? `${hxStatuses[status].label} · ${where}` : undefined} />
-				{working ? <WorkerChip engine={working.engine} model={working.model} role={agentRoleLabels[working.role]} /> : <WorkerChip role={stage?.kind === 'qa' ? 'Tester' : 'Harness'} />}
+				{working
+					? <WorkerChip engine={working.engine} model={working.model} role={agentRoleLabels[working.role]} />
+					: status === 'working' && <WorkerChip role={stage?.kind === 'qa' ? 'Tester' : 'Harness'} />}
 				{onOpenPlan && <button type="button" className="hx-link harness-run-plan" onClick={() => onOpenPlan(run.id)}><FileText size={13} aria-hidden="true" /> Read the plan</button>}
 				{onOpenFull && <button type="button" className="hx-link harness-run-full" onClick={onOpenFull}><Maximize2 size={13} aria-hidden="true" /> Open full width</button>}
 			</div>
