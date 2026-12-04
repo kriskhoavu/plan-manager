@@ -6,11 +6,8 @@
 		grid-template-columns: 1fr;
 		gap: 8px;
 	}
-	.hx-gate {
-		grid-template-columns: 44px minmax(0, 1fr);
-	}
 	.hx-gate-actions {
-		grid-column: 1 / -1;
+		flex-basis: 100%;
 		flex-direction: row;
 		flex-wrap: wrap;
 	}

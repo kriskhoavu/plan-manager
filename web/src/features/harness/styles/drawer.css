@@ -25,12 +25,8 @@
 	gap: 6px;
 }
 
-.hx-drawer .hx-gate {
-	grid-template-columns: 44px minmax(0, 1fr);
-}
-
 .hx-drawer .hx-gate-actions {
-	grid-column: 1 / -1;
+	flex-basis: 100%;
 	flex-direction: row;
 	flex-wrap: wrap;
 }

@@ -1,13 +1,18 @@
 /* ── Gate cards ─────────────────────────────────────────────────────────── */
 
+/* The actions sit beside the text while the text keeps 200px, and wrap under it
+ * in a narrow panel, where they take the full width. */
 .hx-gate {
 	position: relative;
 	padding: 20px 22px;
-	display: grid;
-	grid-template-columns: 44px minmax(0, 1fr) auto;
+	display: flex;
+	flex-wrap: wrap;
 	gap: 16px;
-	align-items: start;
+	align-items: flex-start;
 }
+
+.hx-gate-icon { flex: 0 0 44px; }
+.hx-gate-body { flex: 999 1 200px; min-width: 0; }
 
 .hx-gate-attention {
 	box-shadow: var(--hx-ring), var(--shadow-soft);
@@ -70,10 +75,10 @@
 }
 
 .hx-gate-actions {
+	flex: 1 0 160px;
 	display: flex;
 	flex-direction: column;
 	gap: 8px;
-	min-width: 160px;
 }
 
 .hx-dialog form {
