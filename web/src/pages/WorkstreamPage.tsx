@@ -189,7 +189,7 @@ export function WorkstreamPage({ workspace, refreshKey, visibleStatuses = status
 
   const scan = async () => {
     if (!workspace) return;
-		const { controller, active, finish } = checkout.begin();
+		const { controller, active, finish } = checkout.begin(true);
 		const workspaceID = workspace.id;
     const pollScouts = harnessOn ? harness.client.pollScouts : undefined;
     setScanState(pollScouts ? 'Checking sources' : 'Refreshing');

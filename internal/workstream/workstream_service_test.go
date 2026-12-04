@@ -1,6 +1,7 @@
 package workstream
 
 import (
+	"context"
 	"errors"
 	"os"
 	"os/exec"
@@ -439,5 +440,25 @@ func TestRefreshMovesAHostedWorkspaceToItsRemote(t *testing.T) {
 	}
 	if content, _ := os.ReadFile(filepath.Join(clone, "plans/platform/PM-001/README.md")); string(content) != "# PM-001\n" {
 		t.Fatalf("PM-001 README = %q", content)
+	}
+}
+
+func TestRefreshFinishesItsPullWhenTheCallerLeaves(t *testing.T) {
+	_, clone, pusher := newWorkstreamClone(t)
+	dir := t.TempDir()
+	git := gitadapter.New()
+	reg := registry.New(filepath.Join(dir, "workspaces.yaml"), git)
+	workspace, err := reg.Create(models.WorkspaceInput{Name: "Workspace", Path: clone, BaselineBranch: "main", Sources: models.SourceList("plans")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	service := New(reg, itemindex.New(filepath.Join(dir, "items.yaml")), scanner.New(git), git)
+	pushWorkstreamPlan(t, pusher, "PM-002")
+
+	gone, cancel := context.WithCancel(t.Context())
+	cancel()
+	_, _ = service.LoadCheckoutContext(gone, workspace.ID, true)
+	if _, err := os.Stat(filepath.Join(clone, "plans/platform/PM-002/README.md")); err != nil {
+		t.Fatalf("the pull did not finish after the caller left: %v", err)
 	}
 }

@@ -64,7 +64,8 @@ func (s *Service) loadCheckout(ctx context.Context, id, requestedBranch string, 
 	err = s.git.WithWorkspaceMutation(workspace.Path, func() error {
 		var syncWarning *models.ScanWarning
 		if sync {
-			syncWarning = s.syncCheckout(ctx, workspace)
+			// A fetch the person asked for finishes even when the page that asked leaves, so the next load sees it.
+			syncWarning = s.syncCheckout(context.WithoutCancel(ctx), workspace)
 		}
 		defer func() {
 			if syncWarning != nil {

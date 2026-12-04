@@ -26,12 +26,20 @@ export function useWorkstreamCheckout(workspace: WorkspaceConfig | undefined, re
 		return [pending, ...loaded];
 	};
 
-	const begin = () => {
+	// A Refresh fetches the remote first. A plain reload that comes meanwhile waits for it instead of cancelling it.
+	const refreshRef = useRef<AbortController | undefined>(undefined);
+	const refreshing = () => Boolean(refreshRef.current && !refreshRef.current.signal.aborted);
+
+	const begin = (refresh = false) => {
 		abortRef.current?.abort();
 		const controller = new AbortController();
 		abortRef.current = controller;
+		if (refresh) refreshRef.current = controller;
 		const active = track(workspace?.id);
-		const finish = () => { if (abortRef.current === controller) abortRef.current = undefined; };
+		const finish = () => {
+			if (abortRef.current === controller) abortRef.current = undefined;
+			if (refreshRef.current === controller) refreshRef.current = undefined;
+		};
 		return { controller, active, finish };
 	};
 
@@ -43,7 +51,8 @@ export function useWorkstreamCheckout(workspace: WorkspaceConfig | undefined, re
 
 	const loadCheckout = async (force = false, { silent = false }: { silent?: boolean } = {}) => {
 		if (!workspace) return;
-		const { controller, active, finish } = begin();
+		if (!force && refreshing()) return;
+		const { controller, active, finish } = begin(force);
 		if (!silent) setLoading(true);
 		setError('');
 		try {
