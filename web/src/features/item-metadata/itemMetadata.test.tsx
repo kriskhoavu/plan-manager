@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { ItemDetail, ItemMetadataUpdateInput } from '../../lib/types';
 import { ItemMetadataEditor, ItemMetadataFields, isMetadataDirty, metadataDraftFrom } from './itemMetadata';
 
@@ -36,5 +36,13 @@ describe('item metadata', () => {
 		expect(screen.queryAllByRole('textbox')).toHaveLength(0);
 		expect(screen.getByRole('button', { name: 'Save Metadata' })).toBeDisabled();
 		expect(screen.getByText('a')).toBeInTheDocument();
+	});
+
+	it('shows a plan off the checkout as read only, naming its branch', () => {
+		const offCheckout = { ...plan, branch: 'origin/feature/PM-9', metadataSource: 'plan.yaml', editable: false } as unknown as ItemDetail;
+		render(<ItemMetadataEditor plan={offCheckout} draft={metadataDraftFrom(offCheckout)} onChange={vi.fn()} dirty={false} saving={false} onSave={vi.fn()} />);
+		expect(screen.getByRole('note')).toHaveTextContent('Read only: this plan is on origin/feature/PM-9.');
+		expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+		expect(screen.queryByRole('button', { name: 'Save Metadata' })).not.toBeInTheDocument();
 	});
 });

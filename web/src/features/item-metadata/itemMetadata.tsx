@@ -49,6 +49,10 @@ export function ItemMetadataEditor({ plan, draft, onChange, dirty, saving, onSav
 	formClassName?: string;
 }) {
 	const documentation = isDocumentationMetadataSource(plan?.metadataSource);
+	// A plan on another branch than the checkout is read at its commit and cannot be written.
+	if (plan && plan.editable === false) {
+		return <p className="metadata-read-only" role="note">Read only: this plan is on <code>{plan.branch}</code>.</p>;
+	}
 	return (
 		<>
 			{!documentation && <ItemMetadataFields draft={draft} onChange={onChange} showScope={showScope} className={formClassName} />}
