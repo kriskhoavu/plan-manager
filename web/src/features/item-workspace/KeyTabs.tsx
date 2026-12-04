@@ -36,7 +36,7 @@ export function KeyPath({ scope, identifier, task, planBranch, run }: { scope?: 
 // KeyHeader is the header of the item page's screens that have no header of their own.
 export function KeyHeader({ title, path, tabs, actions, onBack }: { title: string; path: ReactNode; tabs?: ReactNode; actions?: ReactNode; onBack: () => void }) {
 	return (
-		<header className="workspace-header">
+		<header className="workspace-header key-header">
 			<div className="workspace-header-main">
 				<button className="ghost" type="button" onClick={onBack}><ArrowLeft size={16} /> Back to the board</button>
 			</div>

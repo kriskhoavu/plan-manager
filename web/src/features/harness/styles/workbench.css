@@ -527,19 +527,24 @@ button.hx-workbench-step:hover { background: var(--panel-soft); }
 .hx-workbench .side-panel .content-viewer-markdown ol { padding-left: 18px; }
 .hx-workbench .side-panel .content-viewer-markdown pre { max-width: 100%; overflow: auto; }
 
-/* The run page's header: Back on the left, actions on the right, and the title
- * takes the room between them, so a long title wraps instead of overlapping. */
-.item-run-page .workspace-header {
-	grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr);
+/* The item page's header: Back on the left, the tabs on the right, and the title
+ * takes the room between them, so a long title or path wraps instead of pushing
+ * the tabs out of the header. */
+.workspace-header.key-header {
+	grid-template-columns: auto minmax(0, 1fr) auto;
 }
 
-.item-run-page .workspace-header-actions { justify-content: flex-end; }
-.item-run-page .workspace-header-title h1 { text-wrap: balance; overflow-wrap: anywhere; }
-.item-run-page .workspace-item-path { flex-wrap: wrap; justify-content: center; }
+.key-header .workspace-header-actions { justify-content: flex-end; }
+.key-header .workspace-header-main > *,
+.key-header .workspace-header-actions > * { flex-shrink: 0; }
+.key-header .workspace-header-title { min-width: 0; }
+.key-header .workspace-header-title h1 { text-wrap: balance; overflow-wrap: anywhere; }
+.key-header .workspace-item-path { flex-wrap: wrap; justify-content: center; }
+.key-header .workspace-item-path-segment { overflow-wrap: anywhere; }
 
 @media (max-width: 1180px) {
-	.item-run-page .workspace-header { grid-template-columns: minmax(0, 1fr) auto; }
-	.item-run-page .workspace-header-title { grid-column: 1 / -1; grid-row: 2; }
+	.workspace-header.key-header { grid-template-columns: minmax(0, 1fr) auto; }
+	.key-header .workspace-header-title { grid-column: 1 / -1; grid-row: 2; }
 }
 .workspace-header-title .hx-path-part { display: inline-flex; align-items: center; gap: 7px; min-width: 0; }
 .workspace-header-title .hx-path-part > * { display: inline-flex; }

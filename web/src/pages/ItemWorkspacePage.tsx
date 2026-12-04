@@ -599,7 +599,7 @@ function PlanItemPage({ itemId, view, onViewChange, refreshKey, workspaces, onBa
 
   return (
     <section className="workspace-page">
-      <header className="workspace-header">
+      <header className="workspace-header key-header">
         <div className="workspace-header-main">
           <button className="ghost" onClick={goBack}><ArrowLeft size={16} /> Back</button>
         </div>
