@@ -1,6 +1,6 @@
 import { memo } from 'react';
 import type { DragEvent, MouseEvent } from 'react';
-import { FileText, GitBranch, Ticket, TriangleAlert } from 'lucide-react';
+import { Bot, FileText, GitBranch, Hand, Play, Ticket, TriangleAlert } from 'lucide-react';
 import { StatusMenu } from '../../components/StatusMenu';
 import type { ItemStatus, ItemSummary, WorkspaceConfig } from '../../lib/types';
 import { isDocumentationMetadataSource } from '../../lib/vocabulary';
@@ -9,7 +9,7 @@ import { isItemDraggable } from './dragAndDrop';
 import { AgentCluster, type AgentFocus } from './AgentsPanel';
 import { type ItemAgents } from './useItemSessions';
 import { isSyntheticItem, ticketLabels, type CardWork } from './harnessJoin';
-import { ByHandChip, HarnessCardChips } from './HarnessCardChips';
+import { HarnessCardChips } from './HarnessCardChips';
 
 export const PlanCard = memo(function PlanCard({ item: plan, workspace, pending, active, created, agents, work, harnessOn = false, movable = true, startable = false, onRunWithHarness, onOpenTask, onDragStart, onDragEnd, onPreview, onOpen, onMove, onOpenAgent }: {
   item: ItemSummary;
@@ -43,6 +43,8 @@ export const PlanCard = memo(function PlanCard({ item: plan, workspace, pending,
   const draggable = startable || (isItemDraggable(plan) && !pending && !synthetic && movable);
   const ticketLabel = work ? ticketLabels[work.task.source.kind] : 'Ticket';
   const offCheckout = plan.sourceMode === 'snapshot';
+  const byHand = !work && harnessOn && !docs && plan.status !== 'unsorted';
+  const canMove = plan.status !== 'unsorted' && !synthetic && movable && !docs;
   const navigate = (event: MouseEvent<HTMLButtonElement>) => {
     event.stopPropagation();
     onOpen();
@@ -97,21 +99,25 @@ export const PlanCard = memo(function PlanCard({ item: plan, workspace, pending,
       {docs && showItem && <span className="plan-card-identifier">{plan.identifier}</span>}
       {offCheckout && <span className="plan-card-branch" title={`Read only: this plan is on ${plan.branch}`}><GitBranch size={12} aria-hidden="true" />{plan.branch}</span>}
       {plan.unknownStatus && <span className="plan-card-warning" role="note"><TriangleAlert size={12} aria-hidden="true" />Unknown status “{plan.unknownStatus}”</span>}
-      {work ? <HarnessCardChips work={work} /> : harnessOn && !docs && plan.status !== 'unsorted' && (
-        <div className="plan-card-harness plan-card-harness-chips">
-          <ByHandChip />
-          {onRunWithHarness && <button type="button" className="secondary plan-card-run" onPointerDown={(event) => event.stopPropagation()} onClick={(event) => { event.stopPropagation(); onRunWithHarness(); }}>Run with the harness</button>}
-        </div>
-      )}
       {description && <p>{description}</p>}
+      {tags.length > 0 && <div className="tags">{tags.slice(0, 3).map((tag: string) => <span key={tag}>{tag}</span>)}</div>}
+      {work && <HarnessCardChips work={work} />}
       <footer>
         <span className="avatar">{(plan.author || plan.owner || '?').slice(0, 1).toUpperCase()}</span>
-        <span>{plan.author || plan.owner || 'Unknown'}</span>
-        <time>{plan.updatedAt ? new Date(plan.updatedAt).toLocaleDateString() : 'No date'}</time>
+        <span className="plan-card-byline">
+          <span>{plan.author || plan.owner || 'Unknown'}</span>
+          <span aria-hidden="true">·</span>
+          <time>{plan.updatedAt ? new Date(plan.updatedAt).toLocaleDateString() : 'No date'}</time>
+        </span>
+        {work
+          ? <span className="plan-card-mode" title="The harness works on this card"><Bot aria-hidden="true" size={12} /><span className="plan-card-mode-label">Harness</span></span>
+          : byHand && <span className="plan-card-mode" title="A person works on this card"><Hand aria-hidden="true" size={12} /><span className="plan-card-mode-label">By hand</span></span>}
       </footer>
-      {tags.length > 0 && <div className="tags">{tags.slice(0, 3).map((tag: string) => <span key={tag}>{tag}</span>)}</div>}
-      {plan.status !== 'unsorted' && !synthetic && movable && !isDocumentationMetadataSource(plan.metadataSource) && (
-        <StatusMenu value={plan.status} onChange={onMove} ariaLabel="Move item status" />
+      {(canMove || (byHand && onRunWithHarness)) && (
+        <div className="plan-card-actions">
+          {canMove && <StatusMenu value={plan.status} onChange={onMove} ariaLabel="Move item status" />}
+          {byHand && onRunWithHarness && <button type="button" className="secondary plan-card-run" aria-label="Run with the harness" title="Run with the harness" onPointerDown={(event) => event.stopPropagation()} onClick={(event) => { event.stopPropagation(); onRunWithHarness(); }}><Play aria-hidden="true" size={12} />Run</button>}
+        </div>
       )}
     </article>
   );

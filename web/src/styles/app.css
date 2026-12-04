@@ -3431,10 +3431,13 @@ select:disabled {
   color: var(--muted);
 }
 
+/* One track the column's width, so a long badge or branch never widens a card
+ * past its column. */
 .card-stack {
   flex: 1;
   padding: 8px;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: 8px;
 }
@@ -3630,13 +3633,44 @@ select:disabled {
   overflow: hidden;
 }
 
+/* The footer says who wrote the card, when, and who works on it. */
 .plan-card footer {
   display: grid;
   grid-template-columns: 20px minmax(0, 1fr) auto;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
+  margin-top: 2px;
+  padding-top: 7px;
+  border-top: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
   color: var(--muted);
   font-size: 11.5px;
+}
+
+.plan-card-byline {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.plan-card-byline {
+  overflow: hidden;
+}
+
+.plan-card-byline > span:first-child,
+.plan-card-byline > time {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.plan-card-mode {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 600;
+  white-space: nowrap;
 }
 
 .drawer-scrim {

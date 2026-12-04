@@ -1,4 +1,4 @@
-import { Bot, Hand } from 'lucide-react';
+import { Hand } from 'lucide-react';
 import { HxStatusBadge } from '../harness/HxStatusBadge';
 import { WorkerChip } from '../harness/WorkerChip';
 import { agentRoleLabels, hxStatuses, stageKindWhere } from '../harness/vocabulary';
@@ -14,12 +14,10 @@ export function HarnessCardChips({ work }: { work: CardWork }) {
 	return (
 		<div className="plan-card-harness" role="group" aria-label={label}>
 			<span className="plan-card-harness-chips">
+				<HxStatusBadge status={status} size="sm" label={badgeLabel(work)} />
 				{agent
 					? <WorkerChip engine={agent.engine} model={agent.model} role={agentRoleLabels[agent.role]} />
-					: working
-						? <WorkerChip role={run?.currentStage?.kind === 'qa' ? 'Tester' : 'Harness'} />
-						: <span className="hx-chip" title="The harness works on this card"><Bot aria-hidden="true" size={12} />Harness</span>}
-				<HxStatusBadge status={status} size="sm" label={badgeLabel(work)} />
+					: working && <WorkerChip role={run?.currentStage?.kind === 'qa' ? 'Tester' : 'Harness'} />}
 				{note && <span className="plan-card-no-plan">{note}</span>}
 			</span>
 			{work.progress !== undefined && (

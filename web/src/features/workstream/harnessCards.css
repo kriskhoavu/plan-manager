@@ -51,6 +51,24 @@
 	flex-wrap: wrap;
 	align-items: center;
 	gap: 6px;
+	min-width: 0;
+}
+
+.plan-card-harness-chips > * {
+	min-width: 0;
+	max-width: 100%;
+}
+
+.plan-card-harness-chips .hx-badge,
+.plan-card-harness-chips .hx-chip {
+	overflow: hidden;
+}
+
+.plan-card-harness-chips .hx-badge > span {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
 
 .plan-card-no-plan {
@@ -303,13 +321,34 @@
 	}
 }
 
-/* Run with the harness: the card's entry and its dialog. */
+/* The card's actions: its status and Run with the harness, one row, one height. */
+.plan-card-actions {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+}
+
+.plan-card-actions .status-move-control {
+	flex: 1 1 auto;
+	min-width: 0;
+}
+
 .plan-card-run {
-	font-size: 11px;
-	padding: 2px 8px;
-	min-height: 0;
-	height: 22px;
-	border-radius: 999px;
+	flex: none;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 5px;
+	font-size: 11.5px;
+	padding: 0 9px;
+	min-height: 28px;
+	height: 28px;
+	border-radius: 7px;
+	white-space: nowrap;
+}
+
+.plan-card-run:only-child {
+	flex: 1 1 auto;
 }
 
 .run-with-harness-title {
@@ -400,6 +439,12 @@
 	font-size: 12px;
 	font-weight: 600;
 	min-width: 0;
+	white-space: nowrap;
+}
+
+.card-kind > svg,
+.card-kind > span {
+	flex: none;
 }
 
 .card-kind.plan {
@@ -411,6 +456,7 @@
 }
 
 .card-kind-key {
+	min-width: 0;
 	color: color-mix(in srgb, var(--text) 82%, var(--muted));
 	font-weight: 700;
 	font-variant-numeric: tabular-nums;
@@ -477,4 +523,18 @@ button.card-kind-key:focus-visible {
 .plan-card-warning {
 	color: var(--hx-waiting);
 	font-weight: 600;
+}
+
+/* A narrow card keeps the author and who works, drops the date, and shows who
+ * works as its icon. */
+.plan-card:not(.skeleton) {
+	container-type: inline-size;
+}
+
+@container (max-width: 230px) {
+	.plan-card-byline > time,
+	.plan-card-byline > span[aria-hidden="true"],
+	.plan-card-mode-label {
+		display: none;
+	}
 }
