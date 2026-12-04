@@ -216,7 +216,7 @@ export interface HarnessStatus {
 
 export interface HarnessSourcePoll {
   workspaceId: string;
-  kind: string;
+  kind: HarnessSourceKind;
   lastPolledAt?: string;
   found: number;
   added: number;

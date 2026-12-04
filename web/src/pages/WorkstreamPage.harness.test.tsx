@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { WorkstreamPage } from './WorkstreamPage';
+import { WorkstreamPage, sourceCheckSummary } from './WorkstreamPage';
 import type { ItemSummary, WorkstreamBranchLoadResult } from '../lib/types';
 import { approval, run, stage, status, task } from '../features/harness/testData';
 
@@ -275,7 +275,7 @@ describe('WorkstreamPage ticket cards', () => {
 		expect(screen.getByRole('tab', { name: 'Plan' })).toBeInTheDocument();
 	});
 
-	it('asks Jira at once when Refresh is pressed', async () => {
+	it('asks the sources at once when Refresh is pressed, naming their kind', async () => {
 		const fetchMock = stubBoard();
 		renderBoard();
 		await screen.findByText('Found by the Finder');
@@ -286,4 +286,12 @@ describe('WorkstreamPage ticket cards', () => {
 		expect(JSON.parse(String(polls()[0][1]?.body))).toEqual({ workspaceId: 'ws' });
 	});
 
+});
+
+describe('sourceCheckSummary', () => {
+	it('names each kind it polled, and a local folder is not Jira', () => {
+		expect(sourceCheckSummary([{ kind: 'local', found: 2, added: 1 }])).toBe('Local folder checked: 2 found, 1 new');
+		expect(sourceCheckSummary([{ kind: 'jira', found: 1, added: 0 }, { kind: 'local', found: 2, added: 1 }])).toBe('Jira, Local folder checked: 3 found, 1 new');
+		expect(sourceCheckSummary([{ kind: 'github', found: 0, added: 0, lastError: 'bad token' }])).toBe('GitHub: bad token');
+	});
 });

@@ -24,7 +24,8 @@ import { useTaskActions } from '../features/workstream/useTaskActions';
 import { RunDrawer } from '../features/harness/RunDrawer';
 import { canStartTask, startPending } from '../features/harness/harnessState';
 import type { HarnessRunTab as HarnessRunTabId } from '../app/router';
-import type { HarnessTask } from '../lib/types';
+import type { HarnessSourceKind, HarnessTask } from '../lib/types';
+import { sourceLabels } from '../features/harness/vocabulary';
 import { NewWorkItemDialog } from '../features/workstream/NewWorkItemDialog';
 import { ConfigureWorkspaceDialog, type ConfigureSection } from '../features/workstream/ConfigureWorkspaceDialog';
 import { useSavedFilters } from '../features/workstream/useSavedFilters';
@@ -191,11 +192,11 @@ export function WorkstreamPage({ workspace, refreshKey, visibleStatuses = status
 		const { controller, active, finish } = checkout.begin();
 		const workspaceID = workspace.id;
     const pollScouts = harnessOn ? harness.client.pollScouts : undefined;
-    setScanState(pollScouts ? 'Checking Jira' : 'Refreshing');
+    setScanState(pollScouts ? 'Checking sources' : 'Refreshing');
     try {
       const [result, polled] = await Promise.all([
         api.loadWorkstreamCheckout(workspace.id, { force: true }, controller.signal),
-        pollScouts ? pollScouts(workspaceID).then(async (answer) => { await harness.refresh(); return sourceCheckSummary(answer.sources ?? []); }, (caught: unknown) => { const message = plainError(caught, 'the check failed'); return message.includes('has no harness sources') ? '' : `Jira: ${message}`; }) : Promise.resolve('')
+        pollScouts ? pollScouts(workspaceID).then(async (answer) => { await harness.refresh(); return sourceCheckSummary(answer.sources ?? []); }, (caught: unknown) => { const message = plainError(caught, 'the check failed'); return message.includes('has no harness sources') ? '' : `Sources: ${message}`; }) : Promise.resolve('')
       ]);
 			if (controller.signal.aborted || !active()) return;
       notifyReliabilityChanged();
@@ -473,10 +474,12 @@ export function WorkstreamPage({ workspace, refreshKey, visibleStatuses = status
   );
 }
 
-export function sourceCheckSummary(sources: { found: number; added: number; lastError?: string }[]): string {
+export function sourceCheckSummary(sources: { kind?: HarnessSourceKind; found: number; added: number; lastError?: string }[]): string {
+  const name = (source: { kind?: HarnessSourceKind }) => (source.kind ? sourceLabels[source.kind] : 'Sources');
   const failed = sources.find((source) => source.lastError);
-  if (failed) return `Jira: ${failed.lastError}`;
+  if (failed) return `${name(failed)}: ${failed.lastError}`;
+  const names = [...new Set(sources.map(name))].join(', ') || 'Sources';
   const found = sources.reduce((sum, source) => sum + source.found, 0);
   const added = sources.reduce((sum, source) => sum + source.added, 0);
-  return `Jira checked: ${found} found, ${added} new`;
+  return `${names} checked: ${found} found, ${added} new`;
 }
