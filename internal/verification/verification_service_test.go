@@ -21,7 +21,7 @@ func TestRuntimeVerificationModeRemainsDefault(t *testing.T) {
 		Name:           "Workspace",
 		Path:           workspacePath,
 		BaselineBranch: "main",
-		Sources: models.SourceList("plans"),
+		Sources:        models.SourceList("plans"),
 		Runtime:        verificationRuntime("printf verify > verify.out", nil),
 	})
 	service := NewService(reg, appruntime.NewService())
@@ -56,7 +56,7 @@ func TestAutomationVerificationRunsSelectedSpecsAndCollectsArtifacts(t *testing.
 		Name:           "Workspace",
 		Path:           workspacePath,
 		BaselineBranch: "main",
-		Sources: models.SourceList("plans"),
+		Sources:        models.SourceList("plans"),
 		Runtime:        verificationRuntime("printf runtime > verify.out", config),
 	})
 	service := NewService(reg, appruntime.NewService())
@@ -116,7 +116,7 @@ func TestAutomationVerificationFailureRunsTeardown(t *testing.T) {
 		Name:           "Workspace",
 		Path:           workspacePath,
 		BaselineBranch: "main",
-		Sources: models.SourceList("plans"),
+		Sources:        models.SourceList("plans"),
 		Runtime:        verificationRuntime("true", config),
 	})
 	service := NewService(reg, appruntime.NewService())
@@ -150,7 +150,7 @@ func TestAutomationVerificationSkipsSpecsWhenBootFails(t *testing.T) {
 		Name:           "Workspace",
 		Path:           workspacePath,
 		BaselineBranch: "main",
-		Sources: models.SourceList("plans"),
+		Sources:        models.SourceList("plans"),
 		Runtime:        runtimeConfig,
 	})
 	service := NewService(reg, appruntime.NewService())
@@ -175,7 +175,7 @@ func TestAutomationVerificationRejectsPathTraversal(t *testing.T) {
 		Name:           "Workspace",
 		Path:           t.TempDir(),
 		BaselineBranch: "main",
-		Sources: models.SourceList("plans"),
+		Sources:        models.SourceList("plans"),
 		Runtime: verificationRuntime("true", &models.RuntimeAutomationConfig{
 			Enabled:         true,
 			RepositoryPath:  automationRepo,
@@ -341,7 +341,7 @@ func TestVerificationRejectsWhenConcurrencyLimitIsFull(t *testing.T) {
 		Name:           "Workspace",
 		Path:           workspacePath,
 		BaselineBranch: "main",
-		Sources: models.SourceList("plans"),
+		Sources:        models.SourceList("plans"),
 		Runtime:        verificationRuntime("sleep 0.2", nil),
 	})
 	service := NewServiceWithPolicy(reg, appruntime.NewService(), 1, time.Minute)
@@ -364,7 +364,7 @@ func TestVerificationShutdownCancelsRunningJob(t *testing.T) {
 		Name:           "Workspace",
 		Path:           workspacePath,
 		BaselineBranch: "main",
-		Sources: models.SourceList("plans"),
+		Sources:        models.SourceList("plans"),
 		Runtime:        verificationRuntime("sleep 5", nil),
 	})
 	service := NewServiceWithPolicy(reg, appruntime.NewService(), 1, time.Minute)
@@ -392,7 +392,7 @@ func TestVerificationBoundsRuntimeCleanupAfterTimeout(t *testing.T) {
 		Name:           "Workspace",
 		Path:           workspacePath,
 		BaselineBranch: "main",
-		Sources: models.SourceList("plans"),
+		Sources:        models.SourceList("plans"),
 		Runtime:        runtimeConfig,
 	})
 	service := NewServiceWithPolicy(reg, appruntime.NewService(), 1, 50*time.Millisecond)

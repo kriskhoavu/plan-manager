@@ -16,9 +16,9 @@ const (
 )
 
 const (
-	ReasonWorkspaceMissing           = "workspace_missing"
-	ReasonLaunchCommitUnknown        = "launch_commit_unknown"
-	ReasonLaunchCommitMissing        = "launch_commit_missing"
+	ReasonWorkspaceMissing    = "workspace_missing"
+	ReasonLaunchCommitUnknown = "launch_commit_unknown"
+	ReasonLaunchCommitMissing = "launch_commit_missing"
 )
 
 type SessionFile struct {
